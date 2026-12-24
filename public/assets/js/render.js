@@ -21,6 +21,7 @@ import {
 import { dueRecallQueue, recallSummary, gradeCard, getCardState, saveCardState, fmtInterval } from "./recall.js";
 import { timerButton } from "./timer.js";
 import { openCatchupModal } from "./rebalance.js";
+import { activePauses, baseDayDate, shiftByPauses, pauseBanner } from "./pause.js";
 import {
   $$, el, escapeHtml, fmtMins, todayStr, fmtDateHuman, relDay, dowOf,
   monthLabel, daysBetween, addDays, parseDate,
@@ -366,6 +367,9 @@ function drawToday(mount) {
   top.append(actions);
   heroEl.append(top);
   view.append(heroEl);
+
+  const pBanner = pauseBanner(today, { onChange: () => drawToday(mount) });
+  if (pBanner) view.append(pBanner);
 
   // Subtle Sun/Mon weekly-review nudge (dismissible per calendar week via localStorage)
   const dow = parseDate(today).getDay();
@@ -1013,6 +1017,8 @@ function paint(rm, mount, open, animateIn = false) {
   mount.innerHTML = "";
   const blocks = [];
   blocks.push(hero(rm, S));
+  const pBanner = pauseBanner(todayStr(), { onChange: rerender });
+  if (pBanner) blocks.push(pBanner);
   blocks.push(statsStrip(rm, S));
   blocks.push(meters(rm, S));
   if (rm.milestones.length) blocks.push(milestoneRail(rm, S));
@@ -1248,7 +1254,12 @@ function statsStrip(rm, S) {
 }
 function currentWeekStats(rm, S) {
   const today = todayStr();
-  const wk = rm.weeks.find(w => w.start && daysBetween(w.start, today) >= 0 && daysBetween(w.start, today) <= 6);
+  const pauses = activePauses();
+  const wk = rm.weeks.find(w => {
+    if (!w.start) return false;
+    const ws = shiftByPauses(w.start, pauses);
+    return daysBetween(ws, today) >= 0 && daysBetween(ws, today) <= 6;
+  });
   if (!wk) return { label: "—", sub: null };
   const f = S.weeks[wk.id];
   if (!f) return { label: "—", sub: null };
@@ -1424,7 +1435,8 @@ function msSlideshow(rm, S) {
 function msCard(rm, m, large) {
   const today = todayStr();
   const week = rm.weeksById.get(m.week);
-  const isCurrent = week && week.start && daysBetween(week.start, today) >= 0 && daysBetween(week.start, today) <= 6;
+  const wStart = week && week.start ? shiftByPauses(week.start, activePauses()) : null;
+  const isCurrent = wStart && daysBetween(wStart, today) >= 0 && daysBetween(wStart, today) <= 6;
   const card = el("div.ms." + m.status + (isCurrent ? ".current" : "") + (large ? ".lg" : ""));
   card.append(el("div.ms-week", { text: (week && week.title) || m.week || "" }));
   card.append(el("div.ms-title", { text: m.title }));
@@ -1513,7 +1525,7 @@ function openMilestoneDetail(rm, m) {
       li.append(mark);
       const main = el("div.ms-tk-main");
       const day = rm.daysById.get(task.day);
-      if (day) main.append(el("div.ms-tk-day", { text: `${fmtDateHuman(day.date)} · ${day.title}` }));
+      if (day) main.append(el("div.ms-tk-day", { text: `${fmtDateHuman(dayDate(rm, rm.slug, day))} · ${day.title}` }));
       main.append(el("div.ms-tk-title", { html: milestoneTaskLabel(task) }));
       // for an unfinished parent, spell out its sub-tasks (done ones struck through)
       if (task.subs && !prog.complete) {
@@ -1568,7 +1580,8 @@ function timeline(rm, S, open) {
   const seenWeeks = new Set();
   for (const [monthKey, weeksMap] of byMonth) {
     const mg = el("div.month-group");
-    if (showMonths) mg.append(el("div.month-head", { text: monthLabel(rm.days.find(d => d.month === monthKey).date) }));
+    const firstMonthDay = rm.days.find(d => d.month === monthKey);
+    if (showMonths && firstMonthDay) mg.append(el("div.month-head", { text: monthLabel(dayDate(rm, rm.slug, firstMonthDay)) }));
     for (const [weekId, days] of weeksMap) {
       const cont = seenWeeks.has(weekId);
       seenWeeks.add(weekId);
@@ -1692,8 +1705,10 @@ function dayCard(rm, S, day, open) {
   const today = todayStr();
   // effective date: a re-dated (moved) card lives on its override date everywhere a
   // date is read — today/past highlight, the shown weekday & number, on-time.
+  const base = baseDayDate(day);
   const eff = dayDate(rm, rm.slug, day);
-  const isMoved = eff !== day.date;
+  const isMoved = eff !== base;
+  const isPaused = base !== day.date;
   const isToday = eff === today;
   const isPast = eff < today;
   const isOpen = open.has(day.id);
@@ -1726,8 +1741,10 @@ function dayCard(rm, S, day, open) {
   const titleRow = el("div.day-title");
   titleRow.append(document.createTextNode(day.title));
   if (isToday) titleRow.append(el("span.today-badge", { text: "Today" }));
-  if (isMoved) titleRow.append(el("span.t-moved", { text: `moved · was ${relDay(day.date)}`,
-    title: `Originally ${fmtDateHuman(day.date)}` }));
+  if (isMoved) titleRow.append(el("span.t-moved", { text: `moved · was ${relDay(base)}`,
+    title: `Originally ${fmtDateHuman(base)}` }));
+  else if (isPaused) titleRow.append(el("span.t-paused", { text: `paused · was ${relDay(day.date)}`,
+    title: `Authored date ${fmtDateHuman(day.date)}` }));
   if (!bonusOnly && bon.total > 0) {
     titleRow.append(el("span.day-bonus" + (bon.done ? ".on" : ""), {
       text: `★ ${bon.done}/${bon.total}`,
@@ -2141,7 +2158,7 @@ function userNote(rm, day) {
 async function editNote(rm, day, refresh) {
   const current = store.getNote(rm.slug, day.id);
   const text = await inputModal({
-    title: "Note for this day", subtitle: `${day.title} · ${fmtDateHuman(day.date)}`, icon: "🗒️",
+    title: "Note for this day", subtitle: `${day.title} · ${fmtDateHuman(dayDate(rm, rm.slug, day))}`, icon: "🗒️",
     label: "Private to you — blockers, wins, where you stopped. Clear it to delete.",
     value: current, multiline: true, confirmLabel: "Save",
   });

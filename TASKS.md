@@ -579,7 +579,7 @@ Add a `"Pause journey for N days"` action that cleanly freezes your schedule for
 illness, or busy work week **without editing authored roadmap JS files**, preserving streaks and
 on-time fairness across all roadmaps.
 
-- [ ] 🧠 Compare the two storage designs before coding (recommend **Design B**):
+- [x] 🧠 Compare the two storage designs before coding (recommend **Design B**):
   - *Design A (bulk `daydate:` overrides)* — ❌ breaks on cards with no free gap before the next
     card (`dayDate()` forbids leapfrogging `nextDate`!).
   - *Design B (pause spans in SQLite)* — ✅ clean, reversible, works across *all* cards and even
@@ -591,20 +591,20 @@ on-time fairness across all roadmaps.
       per-card `daydate` override inside its adjusted gap).
     - Register `"pause:"` in `registry.js` (`RESERVED`) and return `null` (never auto-prune) in
       `reconcile.js` (`referentOf`).
-- [ ] ⚠️ Watch-out (why marked minor behavioral): shifting effective dates dynamically affects
+- [x] ⚠️ Watch-out (why marked minor behavioral): shifting effective dates dynamically affects
   `today` highlights, overdue status, streaks, `planEnd`, `Horizon` ordering, `Insights` burn-up,
   and milestone deadlines — every view already reads `dayDate()`, so keeping the logic purely inside
   `stats.js` guarantees consistency, **but** any place checking raw `day.date` instead of `dayDate()`
   must be audited (`horizon.js`, `moves.js`, `daymenu.js`, `render.js`, `insights.js`).
-- [ ] 🛠️ Create `public/assets/js/pause.js` with pure helpers: `activePauses()`, `shiftByPauses()`,
+- [x] 🛠️ Create `public/assets/js/pause.js` with pure helpers: `activePauses()`, `shiftByPauses()`,
   `mergeOverlappingPauses()`, `totalPausedDays()`, and `unpauseEarly()` (shortening an active pause
   if you return ahead of schedule).
-- [ ] 🛠️ Add a `"Pause journey…"` control in the Settings drawer (`ui.js`):
+- [x] 🛠️ Add a `"Pause journey…"` control in the Settings drawer (`ui.js`):
   - Custom modal: start date (default today), duration (`1–30` days), optional note/reason, live
     preview showing new end dates for each roadmap.
   - Active-pause banner at the top of `#/today` and roadmap heroes with **"Resume now"** and
     **"Manage pauses"** buttons.
-- [ ] ✅ Add `tests/pause.test.mjs` covering single/multiple/overlapping pauses, streak preservation,
+- [x] ✅ Add `tests/pause.test.mjs` covering single/multiple/overlapping pauses, streak preservation,
   on-time fairness during a pause, interaction with per-card `daydate:` overrides, and
   early-resume adjustment — plus run `./tests/run.sh` to verify zero regression when no pause exists.
 

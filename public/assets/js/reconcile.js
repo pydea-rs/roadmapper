@@ -23,6 +23,7 @@ export function referentOf(item) {
   if (item.startsWith("flag:")) { const p = item.split(":"); return { kind: "task", id: p.slice(2).join(":") }; }
   if (item.startsWith("daydate:")) return { kind: "day", id: item.slice(8) };   // a re-dated day card
   if (item.startsWith("actual_min:")) return { kind: "task", id: item.slice(11) }; // logged focus mins
+  if (item.startsWith("pause:")) return null;            // non-destructive pause spans — never auto-prune
   if (item.startsWith("sr:")) {
     // "sr:<taskOrLeafId>:<cardIndex>" → tracks owning task/leaf id
     const rest = item.slice(3);

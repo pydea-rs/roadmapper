@@ -13,6 +13,7 @@ import { renderInsights } from "./insights.js";
 import { renderBookmarks } from "./bookmarks.js";
 import { renderHorizon } from "./horizon.js";
 import { renderLibrary } from "./library.js";
+import { openPauseModal, currentPause } from "./pause.js";
 import { installPaletteShortcut, invalidatePaletteIndex, closePalette } from "./palette.js";
 import { restoreTimer, hideTimerForLock } from "./timer.js";
 import { closeLens } from "./atlas.js";
@@ -374,6 +375,11 @@ function drawerHooks() {
     exportAll: exportAllIO, importAll: importAllIO,
     resetAll: resetAllIO,
     resetRoadmap: resetRoadmapIO,
+    openPause: () => { closeDrawer(); openPauseModal({ onChange: () => repaintView() }); },
+    pauseStatus: () => {
+      const p = currentPause();
+      return p ? `Paused until ${p.end}${p.reasons.length ? " · " + p.reasons.join(" · ") : ""}` : null;
+    },
     activeTitle: () => { const rm = getRoadmap(activeSlug); return rm ? rm.title : null; },
     repaint: () => repaintView(),
     syncNow: async () => {

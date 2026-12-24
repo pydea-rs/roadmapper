@@ -12,6 +12,7 @@
 
 import * as store from "./store.js";
 import { computeAll, dayDate, leavesOf } from "./stats.js";
+import { activePauses, baseDayDate, shiftByPauses } from "./pause.js";
 import { daySources } from "./library.js";
 import { openContextMenu, openModal, toast } from "./ui.js";
 import { el, fmtMins, fmtDateHuman, relDay, addDays, dowOf, todayStr } from "./util.js";
@@ -28,8 +29,11 @@ export { daySources };
 export function freeDatesFor(day, today = todayStr()) {
   const out = [];
   if (!day || !day.date || !day.nextDate) return out;   // last card → no ceiling → no move
-  let d = addDays(day.date, 1);
-  while (d < day.nextDate) { if (d >= today) out.push(d); d = addDays(d, 1); }
+  const pauses = activePauses();
+  const base = shiftByPauses(day.date, pauses);
+  const ceil = shiftByPauses(day.nextDate, pauses);
+  let d = addDays(base, 1);
+  while (d < ceil) { if (d >= today) out.push(d); d = addDays(d, 1); }
   return out;
 }
 
@@ -109,9 +113,14 @@ export function dayLinks(day) {
  *  Modal builders
  * ---------------------------------------------------------------- */
 function movedSubtitle(rm, day) {
+  const base = baseDayDate(day);
   const eff = dayDate(rm, rm.slug, day);
-  if (eff === day.date) return fmtDateHuman(day.date);
-  return `${fmtDateHuman(eff)}  ·  moved from ${fmtDateHuman(day.date)}`;
+  if (eff === base) {
+    return base !== day.date
+      ? `${fmtDateHuman(eff)}  ·  paused from ${fmtDateHuman(day.date)}`
+      : fmtDateHuman(eff);
+  }
+  return `${fmtDateHuman(eff)}  ·  moved from ${fmtDateHuman(base)}`;
 }
 
 function completionModal(rm, day) {
@@ -240,8 +249,11 @@ function sourcesModal(rm, day) {
 
 function moveModal(rm, day, free, rerender) {
   const slug = rm.slug;
+  const pauses = activePauses();
+  const base = shiftByPauses(day.date, pauses);
+  const ceil = day.nextDate ? shiftByPauses(day.nextDate, pauses) : null;
   const eff = dayDate(rm, slug, day);                   // resolver-gated effective date
-  const current = eff !== day.date ? eff : null;        // highlight only a live override
+  const current = eff !== base ? eff : null;            // highlight only a live override
   const body = el("div.day-modal");
   body.append(el("div.dm-note", { text:
     "Postpone this card to a free day before the next planned day. This only re-bases " +
@@ -266,12 +278,12 @@ function moveModal(rm, day, free, rerender) {
       isOriginal ? "Day reset to its original date" : `Day moved to ${fmtDateHuman(date)}`); };
     return b;
   };
-  opts.append(mkOpt(day.date, true));                  // reset row
+  opts.append(mkOpt(base, true));                      // reset row
   for (const d of free) opts.append(mkOpt(d, false));
   body.append(opts);
 
-  const ctrl = openModal({ title: `Move day — ${day.title || relDay(day.date)}`,
-    subtitle: `Free until ${fmtDateHuman(day.nextDate)}`, icon: "📆", body,
+  const ctrl = openModal({ title: `Move day — ${day.title || relDay(base)}`,
+    subtitle: `Free until ${fmtDateHuman(ceil)}`, icon: "📆", body,
     actions: [{ label: "Done", variant: "ghost", onClick: () => true }] });
 }
 
@@ -296,19 +308,24 @@ export function openDayMenu(rm, day, ev, rerender) {
   // with the card. A stale override (e.g. left dangling by a whole-roadmap date
   // shift — nextDate is recomputed but the stored date isn't) is ignored by the
   // resolver, so self-heal it here rather than surface a phantom Reset.
-  const isMoved = dayDate(rm, rm.slug, day) !== day.date;
-  if (!isMoved && store.getDayDate(rm.slug, day.id)) store.setDayDate(rm.slug, day.id, null);
+  const pauses = activePauses();
+  const base = shiftByPauses(day.date, pauses);
+  const ceil = day.nextDate ? shiftByPauses(day.nextDate, pauses) : null;
+  const isMoved = dayDate(rm, rm.slug, day) !== base;
+  // Don't self-heal a stored override while a pause is active — resuming early can
+  // bring the override back inside the card's gap.
+  if (!isMoved && !pauses.length && store.getDayDate(rm.slug, day.id)) store.setDayDate(rm.slug, day.id, null);
   const free = freeDatesFor(day);
   if (free.length) {
     items.push({ label: isMoved ? "Move day — change date…" : "Move day…", icon: "📆",
       onClick: () => moveModal(rm, day, free, rerender) });
   } else {
     items.push({ label: "Move day — no free day", icon: "📆", disabled: true,
-      hint: !day.nextDate ? "This is the last day — nothing after it to move before."
-          : addDays(day.date, 1) >= day.nextDate ? "The next planned day is the very next date — no room to move."
+      hint: !ceil ? "This is the last day — nothing after it to move before."
+          : addDays(base, 1) >= ceil ? "The next planned day is the very next date — no room to move."
           : "The free days before the next planned day are already in the past." });
   }
-  if (isMoved) items.push({ label: `Reset to original (${relDay(day.date)})`, icon: "↩️", danger: true,
+  if (isMoved) items.push({ label: `Reset to original (${relDay(base)})`, icon: "↩️", danger: true,
     onClick: () => { store.setDayDate(rm.slug, day.id, null); toast("Day reset to its original date", { type: "ok" }); rerender && rerender(); } });
 
   openContextMenu(ev.clientX, ev.clientY, items);

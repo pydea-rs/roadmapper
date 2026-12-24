@@ -612,9 +612,18 @@ function buildDrawerBody() {
     body.append(el("hr.hr"));
   }
 
-  // Journey (import/export/reset) — hooks provided by app.js
+  // Journey (pause/import/export/reset) — hooks provided by app.js
   const journey = el("div.set-group");
   journey.append(el("h3", { text: "Whole journey" }));
+  const pauseStatus = drawerHooks.pauseStatus && drawerHooks.pauseStatus();
+  if (pauseStatus) {
+    journey.append(el("p", { style: "color:var(--warn);font-size:var(--t-xs);margin-bottom:var(--s2);font-weight:600",
+      text: `⏸ ${pauseStatus}` }));
+  }
+  journey.append(rowButtons([
+    { label: pauseStatus ? "Manage pauses…" : "Pause journey…", variant: "",
+      onClick: () => drawerHooks.openPause && drawerHooks.openPause() },
+  ]));
   journey.append(rowButtons([
     { label: "Export all", variant: "", onClick: () => drawerHooks.exportAll && drawerHooks.exportAll() },
     { label: "Import all", variant: "", onClick: () => drawerHooks.importAll && drawerHooks.importAll() },

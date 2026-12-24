@@ -13,6 +13,7 @@
 
 import * as store from "./store.js";
 import { getRoadmaps } from "./registry.js";
+import { activePauses, shiftByPauses } from "./pause.js";
 import { pct, pct1, daysBetween, todayStr, addDays, clamp, stampDate } from "./util.js";
 
 /** Local calendar date (YYYY-MM-DD) of a done_at ISO stamp, or null. Matches
@@ -72,11 +73,14 @@ export function carriedFrom(rm, task) {
  *  the on-time reference for the card's OWN tasks; a task VISITING via a move is
  *  judged by ITS origin card, so this is always resolved on the origin day. */
 export function dayDate(rm, slug, day) {
+  if (!day || !day.date) return day ? day.date : null;
+  const pauses = activePauses();
+  const base = shiftByPauses(day.date, pauses);
   const raw = store.getDayDate(slug, day.id);
-  if (!raw) return day.date;
-  const ceil = day.nextDate;                 // null on the last card → no gap → not movable
-  if (ceil && raw > day.date && raw < ceil) return raw;
-  return day.date;                           // no ceiling or out of the gap → ignore override
+  if (!raw) return base;
+  const ceil = day.nextDate ? shiftByPauses(day.nextDate, pauses) : null;
+  if (ceil && raw > base && raw < ceil) return raw;
+  return base;                               // no ceiling or out of the gap → ignore override
 }
 
 /** The leaves of a task: its sub-tasks if any, else the task itself (single leaf). */
@@ -346,7 +350,7 @@ function evalMilestone(rm, slug, m, weeks) {
   const week = rm.weeksById.get(m.week);
   let status = met ? "met" : "risk";
   if (!met && week && week.start) {
-    let deadline = addDays(week.start, 6);
+    let deadline = addDays(shiftByPauses(week.start, activePauses()), 6);
     for (const t of milestoneGatingTasks(rm, m)) {
       const card = rm.daysById.get(t.day);
       const eff = card ? dayDate(rm, slug, card) : null;

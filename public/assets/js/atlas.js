@@ -14,6 +14,7 @@
 
 import * as store from "./store.js";
 import { currentDay, carriedFrom, dayDate, taskProgress } from "./stats.js";
+import { activePauses, baseDayDate, shiftByPauses } from "./pause.js";
 import { makeDraggable, installDayDrop, openMovePicker } from "./moves.js";
 import { openDayMenu } from "./daymenu.js";
 import { checkIcon, getSettings } from "./ui.js";
@@ -316,7 +317,9 @@ function drawDayLens(panel, rm, slot, o) {
   head.append(x);
   const when = el("div.lens-when" + (date === today ? ".today" : date < today ? ".past" : ""));
   when.append(el("b", { text: fmtDateHuman(date) }), el("span", { text: relDay(date) }));
-  if (date !== day.date) when.append(el("span.lens-moved", { text: `moved from ${shortDate(day.date)}` }));
+  const base = baseDayDate(day);
+  if (date !== base) when.append(el("span.lens-moved", { text: `moved from ${shortDate(base)}` }));
+  else if (base !== day.date) when.append(el("span.lens-moved", { text: `paused from ${shortDate(day.date)}` }));
   head.append(when);
   head.append(el("h3.lens-title", { text: day.title }));
   if (day.theme) head.append(el("p.lens-theme", { text: day.theme }));
@@ -479,7 +482,7 @@ export function atlasBoard(rm, S, hooks = {}) {
 
 function plate(rm, S, week, slots, ctx) {
   const { today, hooks } = ctx;
-  const start = week.start || slots[0].date;
+  const start = week.start ? shiftByPauses(week.start, activePauses()) : slots[0].date;
   const end = addDays(start, 6);
   const wf = S.weeks[week.id] || { actual: { pct: 0 }, original: { pct: 0 }, ontime: { pct: 0 }, bonus: { done: 0, total: 0 } };
   const isNow = start <= today && today <= end;
@@ -547,7 +550,7 @@ function dayColumn(rm, S, slot, ctx) {
   const d = parseDate(date);
 
   const col = el("div.aday" + (isToday ? ".today" : "") + (isPast ? ".past" : "") + (complete ? ".complete" : "") +
-    (date !== day.date ? ".moved" : "") + (secOnly ? ".sec-only" : ""), { dataset: { atlasDay: day.id } });
+    (date !== baseDayDate(day) ? ".moved" : "") + (secOnly ? ".sec-only" : ""), { dataset: { atlasDay: day.id } });
 
   const anchorSel = `.atlas [data-atlas-day="${day.id}"]`;
   const open = focusTaskId => openDayLens(rm, slot, {
