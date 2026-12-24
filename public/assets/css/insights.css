@@ -100,14 +100,14 @@
 .ins-card.wide { }
 
 /* header with a control (range toggle) on the right */
-.ins-card-head.with-ctrl { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
+.ins-card-head.with-ctrl { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; }
 .ins-card-head.with-ctrl > div { min-width: 0; }
-.seg { display: inline-flex; flex: none; background: var(--surface-2); border: 1px solid var(--border);
+.insights-view .seg, .wr-seg { display: inline-flex; flex: none; background: var(--surface-2); border: 1px solid var(--border);
   border-radius: var(--r-pill); padding: 3px; gap: 2px; }
 .seg-btn { padding: 4px 11px; border-radius: var(--r-pill); font-size: var(--t-xs); font-weight: 700;
   color: var(--text-3); font-variant-numeric: tabular-nums; transition: background var(--dur-fast), color var(--dur-fast); }
 .seg-btn:hover { color: var(--text); }
-.seg-btn.on { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-sm); }
+.seg-btn.on { background: var(--surface); color: var(--accent-ink, var(--accent)); box-shadow: var(--shadow-sm); }
 .chart-hold { min-height: 0; }
 
 .ins-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); }

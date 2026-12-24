@@ -20,7 +20,8 @@
 .lib-list { display: flex; flex-direction: column; gap: var(--s3); }
 .lib-card { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4);
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r3);
-  box-shadow: var(--shadow-sm); }
+  box-shadow: var(--shadow-sm); transition: border-color var(--dur-fast), box-shadow var(--dur-fast); }
+.lib-card:hover { border-color: var(--border-2); box-shadow: var(--shadow); }
 .lib-card.done { border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
 
 .lib-head { display: flex; align-items: flex-start; gap: var(--s3); flex-wrap: wrap; }
@@ -71,6 +72,7 @@ a.lib-title:hover { color: var(--accent); text-decoration: underline; }
 .lib-empty { padding: var(--s6); text-align: center; color: var(--text-3); font-size: var(--t-sm); font-style: italic; }
 
 @media (max-width: 620px) {
+  .lib-title-wrap { min-width: 0; }
   .lib-tags { margin-left: 0; }
   .lib-foot { flex-direction: column; align-items: flex-start; }
 }

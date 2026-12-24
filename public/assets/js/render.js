@@ -999,7 +999,7 @@ function applyAccent(rm, mount) {
   if (useOwn) {
     mount.style.setProperty("--accent", rm.accent);
     mount.style.setProperty("--accent-soft", `color-mix(in srgb, ${rm.accent} 15%, transparent)`);
-    mount.style.setProperty("--accent-ink", `color-mix(in srgb, ${rm.accent}, white 20%)`);
+    mount.style.setProperty("--accent-ink", `color-mix(in srgb, ${rm.accent}, var(--accent-ink-target, #fff) var(--accent-ink-pct, 20%))`);
   } else {
     mount.style.removeProperty("--accent");
     mount.style.removeProperty("--accent-soft");

@@ -46,7 +46,9 @@ code, pre, kbd { font-family: var(--font-mono); }
   --accent-h: 265;
   --accent: hsl(var(--accent-h) 85% 62%);
   --accent-soft: hsl(var(--accent-h) 85% 62% / 0.14);
-  --accent-ink: hsl(var(--accent-h) 90% 72%);
+  --accent-ink: hsl(var(--accent-h) 78% 36%);
+  --accent-ink-target: #000;
+  --accent-ink-pct: 28%;
 
   /* category colors (chips) */
   --cat-read:      #4a9eff;
@@ -108,6 +110,9 @@ code, pre, kbd { font-family: var(--font-mono); }
   --shadow-lg: 0 18px 48px rgba(20,25,40,.16), 0 6px 16px rgba(20,25,40,.10);
   --scrim:     rgba(28,34,48,.42);
   --track:     #e6e9f0;
+  --accent-ink: hsl(var(--accent-h) 78% 36%);
+  --accent-ink-target: #000;
+  --accent-ink-pct: 28%;
   color-scheme: light;
 }
 
@@ -128,6 +133,9 @@ code, pre, kbd { font-family: var(--font-mono); }
     --shadow-lg: 0 24px 60px rgba(0,0,0,.6), 0 8px 20px rgba(0,0,0,.45);
     --scrim:     rgba(0,0,0,.6);
     --track:     #232834;
+    --accent-ink: hsl(var(--accent-h) 90% 72%);
+    --accent-ink-target: #fff;
+    --accent-ink-pct: 20%;
     color-scheme: dark;
   }
 }
@@ -148,6 +156,9 @@ code, pre, kbd { font-family: var(--font-mono); }
   --shadow-lg: 0 24px 60px rgba(0,0,0,.6), 0 8px 20px rgba(0,0,0,.45);
   --scrim:     rgba(0,0,0,.6);
   --track:     #232834;
+  --accent-ink: hsl(var(--accent-h) 90% 72%);
+  --accent-ink-target: #fff;
+  --accent-ink-pct: 20%;
   color-scheme: dark;
 }
 

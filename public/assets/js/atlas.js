@@ -169,7 +169,7 @@ export function openLens({ anchorSel, build, accent = null, label = "Day details
   if (accent) {
     node.style.setProperty("--accent", accent);
     node.style.setProperty("--accent-soft", `color-mix(in srgb, ${accent} 15%, transparent)`);
-    node.style.setProperty("--accent-ink", `color-mix(in srgb, ${accent}, white 20%)`);
+    node.style.setProperty("--accent-ink", `color-mix(in srgb, ${accent}, var(--accent-ink-target, #fff) var(--accent-ink-pct, 20%))`);
   } else for (const p of ["--accent", "--accent-soft", "--accent-ink"]) node.style.removeProperty(p);
   drawLens(false);
   if (!reuse) requestAnimationFrame(() => { if (lens && lens.node === node) node.classList.add("in"); });

@@ -269,6 +269,8 @@ export function openWhatsNew(hooks = {}) {
       const b = el("button.wn-tab" + (isCur ? ".active" : "") + (isDone ? ".visited" : ""), {
         type: "button",
         role: "tab",
+        title: ch.tab,
+        "aria-label": `${idx + 1}. ${ch.tab}`,
         "aria-selected": isCur ? "true" : "false",
         dataset: { step: String(idx) },
       });

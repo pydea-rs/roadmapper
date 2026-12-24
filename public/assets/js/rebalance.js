@@ -189,16 +189,16 @@ export function openCatchupModal({ roadmaps = getRoadmaps(), onApplied = null } 
       if (bef === 0 && aft === 0) continue;
       const maxScale = Math.max(plan.cap, aft);
       const capPct = Math.round((plan.cap / maxScale) * 100);
-      const befPct = Math.round((bef / maxScale) * 100);
-      const addPct = Math.round((add / maxScale) * 100);
+      const befPct = Math.min(100, Math.round((bef / maxScale) * 100));
+      const addPct = Math.min(100 - befPct, Math.round((add / maxScale) * 100));
 
       const row = el("div.reb-bar-row");
       row.append(el("span.reb-date", { text: fmtDateHuman(date) }));
       const track = el("div.reb-track", {
         title: `${fmtDateHuman(date)}: ${fmtMins(bef)} before → ${fmtMins(aft)} after (cap ${fmtMins(plan.cap)})`,
       });
-      if (befPct > 0) track.append(el("i.reb-bef", { style: `width:${befPct}%` }));
-      if (addPct > 0) track.append(el("i.reb-add", { style: `left:${befPct}%;width:${addPct}%` }));
+      if (befPct > 0) track.append(el("i.reb-bef" + (addPct === 0 ? ".solo" : ""), { style: `width:${befPct}%` }));
+      if (addPct > 0) track.append(el("i.reb-add" + (befPct === 0 ? ".solo" : ""), { style: `left:${befPct}%;width:${addPct}%` }));
       track.append(el("span.reb-cap", { style: `left:${capPct}%`, "aria-hidden": "true" }));
       row.append(track);
       row.append(el("span.reb-val" + (aft > plan.cap ? ".over" : ""), {

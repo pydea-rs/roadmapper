@@ -255,7 +255,7 @@
 .day.dragover { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 
 /* ---- Timeline · between-days resource interludes -------------------- */
-.interlude { display: flex; gap: var(--s3); align-items: stretch; margin: 0 0 var(--s3); padding: var(--s3);
+.interlude { position: relative; display: flex; gap: var(--s3); align-items: stretch; margin: 0 0 var(--s3); padding: var(--s3);
   background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r3);
   box-shadow: var(--shadow-sm); transition: border-color var(--dur), box-shadow var(--dur), opacity var(--dur); }
 .interlude:hover { border-color: var(--accent); box-shadow: var(--shadow); }
@@ -285,7 +285,11 @@
 @media (max-width: 560px) {
   .interlude { flex-wrap: wrap; }
   .il-media { flex-basis: 100%; min-height: 116px; }
-  .il-seen { position: absolute; }
+  .il-seen { position: absolute; top: var(--s3); right: var(--s3); }
+  .day-head { padding: var(--s3); gap: var(--s2); }
+  .day-date { width: 38px; }
+  .day-figs { gap: 6px; }
+  .week-dual { margin-left: 0; width: 100%; flex-wrap: wrap; gap: 4px var(--s3); }
 }
 
 .day-head { display: flex; align-items: center; gap: var(--s3); padding: var(--s4); cursor: pointer;
@@ -303,7 +307,7 @@
 .day-bonus.on { color: var(--accent-ink, var(--accent)); background: var(--accent-soft); }
 .day-theme { color: var(--text-3); font-size: var(--t-sm); white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; }
-.today-badge { font-size: var(--t-xs); font-weight: 700; color: var(--accent);
+.today-badge { font-size: var(--t-xs); font-weight: 700; color: var(--accent-ink, var(--accent));
   background: var(--accent-soft); padding: 2px 8px; border-radius: var(--r-pill); }
 .day-figs { display: flex; align-items: flex-start; gap: var(--s3); flex: none; }
 /* a ring + its caption, stacked */

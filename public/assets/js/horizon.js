@@ -512,5 +512,5 @@ function ticket(mount, e, isPast) {
 /* A roadmap's identity colour, unless the owner turned roadmap colours off. */
 function accentVars(rm) {
   if (getSettings().roadmapAccent === "off" || !rm.accent) return "";
-  return `--accent:${rm.accent};--accent-soft:color-mix(in srgb, ${rm.accent} 15%, transparent);--accent-ink:color-mix(in srgb, ${rm.accent}, white 20%)`;
+  return `--accent:${rm.accent};--accent-soft:color-mix(in srgb, ${rm.accent} 15%, transparent);--accent-ink:color-mix(in srgb, ${rm.accent}, var(--accent-ink-target, #fff) var(--accent-ink-pct, 20%))`;
 }
