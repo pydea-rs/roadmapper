@@ -12,10 +12,11 @@ import { getRoadmaps, getMainRoadmaps, getSideRoadmaps, getRoadmap } from "./reg
 import * as store from "./store.js";
 import { localDate } from "./activity.js";
 import { computeAll, dayDate, currentDay, planEndDate, PACE_TOLERANCE_PTS } from "./stats.js";
-import { lineChart, barChart, donut, hbars } from "./charts.js";
+import { lineChart, barChart, donut, hbars, heatmap } from "./charts.js";
 import { openModal, toast } from "./ui.js";
 import { buildStudyLogRows, toMarkdown, toCSV } from "./exportlog.js";
 import { plainText } from "./atlas.js";
+import { setPendingEffortDate } from "./render.js";
 import {
   el, todayStr, parseDate, addDays, daysBetween, fmtDate, fmtMins,
   fmtDateHuman, MONTHS, clamp, pct, downloadFile,
@@ -549,6 +550,9 @@ function buildBody(scope) {
     "Cumulative % of required tasks by day. Actual = when you finished · Original = progress vs. the original schedule · On-time = done as planned · Planned = the target pace.",
     burnupChart(bu, scope), "wide"));
 
+  // ---- year activity heatmap ----
+  out.push(heatmapCard(effort, today));
+
   // ---- grid of smaller charts ----
   const grid = el("div.ins-grid");
 
@@ -861,6 +865,44 @@ function roadmapBars(scope = ALL) {
     });
   }
   return rows.length ? hbars(rows) : emptyChart("No roadmaps.");
+}
+
+function heatmapCard(effort, today) {
+  const values = new Map();
+  let activeDays = 0, totalMins = 0;
+  const endDow = (parseDate(today).getDay() + 6) % 7;
+  const winStart = addDays(today, -(52 * 7 + endDow));
+  for (const [date, e] of effort) {
+    const mins = (e.req || 0) + (e.bonus || 0);
+    values.set(date, mins);
+    if (date >= winStart && date <= today && e.tasks > 0) {
+      activeDays++;
+      totalMins += mins;
+    }
+  }
+  const summaryText = activeDays
+    ? `${activeDays} active day${activeDays === 1 ? "" : "s"} · ${fmtMins(totalMins)} in the last year`
+    : "No activity recorded yet — tick tasks to light up the year.";
+
+  const hm = heatmap({
+    endDate: today,
+    weeks: 53,
+    values,
+    summaryText,
+    titleFor: (date, mins) => {
+      const e = effort.get(date);
+      if (!e || mins <= 0 && !e.tasks) return `${fmtDateHuman(date)}, ${date.slice(0, 4)}: No activity`;
+      const base = `${fmtDateHuman(date)}, ${date.slice(0, 4)}: ${fmtMins(mins)} · ${e.tasks} task${e.tasks === 1 ? "" : "s"}`;
+      return e.bonus ? `${base} (${fmtMins(e.bonus)} bonus)` : base;
+    },
+    onCellClick: date => {
+      setPendingEffortDate(date);
+      window.location.hash = "#/today";
+    },
+  });
+  return card("Activity heatmap",
+    "Trailing year of completed effort (required + bonus). Click any day to inspect it in Today.",
+    hm, "wide");
 }
 
 function trackBalanceChart(weeks) {

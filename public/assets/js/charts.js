@@ -8,7 +8,7 @@
 // Every chart returns a DOM node ready to append. Charts scale to their container
 // via a fixed viewBox + width:100%; the caller owns height through CSS/aspect.
 
-import { el, pct } from "./util.js";
+import { el, pct, parseDate, addDays, todayStr, fmtDateHuman, MONTHS } from "./util.js";
 
 const NS = "http://www.w3.org/2000/svg";
 
@@ -302,4 +302,148 @@ export function hbars(rows) {
     box.append(row);
   }
   return box;
+}
+
+/* ================================================================== *
+ *  Year activity heatmap (52–53 cols × 7 rows, Mon–Sun)
+ * ================================================================== */
+const defaultHeatLevel = v => {
+  if (!v || v <= 0) return 0;
+  if (v <= 30) return 1;
+  if (v <= 60) return 2;
+  if (v <= 120) return 3;
+  return 4;
+};
+
+/**
+ * heatmap({
+ *   endDate, weeks=53, values (Map or Object), levelFor(val),
+ *   titleFor(date, val), onCellClick(date), summaryText, legend=true
+ * })
+ */
+export function heatmap(opts = {}) {
+  const {
+    endDate = todayStr(),
+    weeks = 53,
+    values = new Map(),
+    levelFor = defaultHeatLevel,
+    titleFor = null,
+    onCellClick = null,
+    summaryText = "",
+    legend = true,
+  } = opts;
+
+  const getVal = date => {
+    if (values instanceof Map) return values.get(date) || 0;
+    return (values && values[date]) || 0;
+  };
+
+  const numCols = Math.max(1, weeks);
+  const endDow = (parseDate(endDate).getDay() + 6) % 7;     // Mon=0 .. Sun=6
+  const start = addDays(endDate, -((numCols - 1) * 7 + endDow));
+
+  const cell = 13, gap = 3, step = cell + gap;
+  const padL = 30, padT = 20;
+  const W = padL + numCols * step - gap + 2;
+  const H = padT + 7 * step - gap + 2;
+
+  const svg = s("svg", {
+    viewBox: `0 0 ${W} ${H}`,
+    class: "chart-svg heatmap",
+    role: "img",
+  });
+
+  // Weekday labels (Mon, Wed, Fri)
+  for (const [row, lbl] of [[0, "Mon"], [2, "Wed"], [4, "Fri"]]) {
+    svg.append(s("text", {
+      x: padL - 6,
+      y: padT + row * step + cell - 2,
+      class: "axis hm-dow",
+      "text-anchor": "end",
+      text: lbl,
+    }));
+  }
+
+  // Month headers — place label at each month's first visible column, avoiding
+  // a crowded col-0 label when the next month starts right at col 1.
+  let lastMonth = -1;
+  let lastLabelCol = -3;
+  for (let col = 0; col < numCols; col++) {
+    const colStart = addDays(start, col * 7);
+    const colEnd = addDays(colStart, 6);
+    if (colStart > endDate) break;
+    // Check if the 1st of a month falls inside this week column (and <= endDate)
+    let markDate = null;
+    for (let r = 0; r < 7; r++) {
+      const dStr = addDays(colStart, r);
+      if (dStr > endDate) break;
+      if (dStr.slice(8, 10) === "01") { markDate = dStr; break; }
+    }
+    const useDate = markDate || (col === 0 ? colStart : null);
+    if (!useDate) continue;
+    const m = parseDate(useDate).getMonth();
+    if (m === lastMonth || col - lastLabelCol < 2) continue;
+    // Skip col 0 if col 1 starts the very next month (prevents overlapping text)
+    if (col === 0 && parseDate(colEnd).getMonth() !== m && colEnd <= endDate) continue;
+    lastMonth = m;
+    lastLabelCol = col;
+    svg.append(s("text", {
+      x: padL + col * step,
+      y: 12,
+      class: "axis hm-month",
+      "text-anchor": "start",
+      text: MONTHS[m].slice(0, 3),
+    }));
+  }
+
+  // Day cells (Mon=0..Sun=6)
+  for (let col = 0; col < numCols; col++) {
+    for (let row = 0; row < 7; row++) {
+      const date = addDays(start, col * 7 + row);
+      if (date > endDate) continue;
+      const val = getVal(date);
+      const lvl = Math.max(0, Math.min(4, Number(levelFor(val)) || 0));
+      const tip = titleFor ? titleFor(date, val) : `${fmtDateHuman(date)}: ${val}`;
+      const rect = s("rect", {
+        x: padL + col * step,
+        y: padT + row * step,
+        width: cell,
+        height: cell,
+        rx: 2.5,
+        class: `hm-cell lvl-${lvl}` + (onCellClick ? " clickable" : ""),
+        "data-date": date,
+        "data-level": String(lvl),
+      });
+      title(rect, tip);
+      if (onCellClick) {
+        rect.setAttribute("role", "button");
+        rect.setAttribute("tabindex", "0");
+        rect.setAttribute("aria-label", tip);
+        rect.addEventListener("click", () => onCellClick(date));
+        rect.addEventListener("keydown", e => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onCellClick(date); }
+        });
+      }
+      svg.append(rect);
+    }
+  }
+
+  const out = el("div.chart-heatmap");
+  const scroller = el("div.hm-scroll");
+  scroller.append(svg);
+  out.append(scroller);
+
+  if (legend || summaryText) {
+    const foot = el("div.hm-foot");
+    foot.append(el("span.hm-summary", { text: summaryText }));
+    if (legend) {
+      const lg = el("div.hm-legend", { "aria-hidden": "true" });
+      lg.append(el("span", { text: "Less" }));
+      for (let i = 0; i <= 4; i++) lg.append(el(`i.hm-swatch.lvl-${i}`));
+      lg.append(el("span", { text: "More" }));
+      foot.append(lg);
+    }
+    out.append(foot);
+  }
+  return out;
 }

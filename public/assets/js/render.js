@@ -16,10 +16,11 @@ import { interludesAfter, interludeUrl } from "./interludes.js";
 import { atlasBoard, refreshLens, closeLens } from "./atlas.js";
 import {
   activityByDate, dayEffort, trailingAvg, weekDelta, series, tasksDoneOn,
+  weeklyReview, weeklyReviewMarkdown,
 } from "./activity.js";
 import {
   $$, el, escapeHtml, fmtMins, todayStr, fmtDateHuman, relDay, dowOf,
-  monthLabel, daysBetween, addDays,
+  monthLabel, daysBetween, addDays, parseDate,
 } from "./util.js";
 
 let hooks = {};                        // { exportRoadmap, importRoadmap }
@@ -32,6 +33,12 @@ let celebrateDay = null;               // dayId whose actual just hit 100% (fire
 let revealedDays = new Set();          // day ids already slid into view (this roadmap session)
 let dayRevealIO = null;                // live scroll-reveal observer; disconnected each paint
 let effortDate = null;                 // selected date in the Today effort panel (null → today)
+let pendingEffortDate = null;          // one-shot date requested by another view (e.g. heatmap click)
+
+/** Queue a YYYY-MM-DD date for the next renderToday() call (consumed once). */
+export function setPendingEffortDate(dateStr) {
+  pendingEffortDate = /^\d{4}-\d{2}-\d{2}$/.test(dateStr || "") ? dateStr : null;
+}
 let finderAutoOnce = false;            // true only right after a fresh Today open → one silent auto-search
 let msResizeHandler = null;            // the milestone slideshow's live resize listener (one at a time)
 
@@ -330,8 +337,9 @@ function revealCard(card) {
  * ================================================================== */
 export function renderToday(mount) {
   releaseView(mount);
-  effortDate = todayStr();                 // opening the tab always starts on today
-  finderAutoOnce = true;                   // a fresh open earns one silent auto-search
+  effortDate = pendingEffortDate || todayStr();  // default to today; consume one-shot jump if set
+  pendingEffortDate = null;
+  finderAutoOnce = true;                         // a fresh open earns one silent auto-search
   drawToday(mount);
 }
 
@@ -348,8 +356,33 @@ function drawToday(mount) {
   tb.append(el("h1", { text: "Today" }));
   tb.append(el("p.sub", { text: `${fmtDateHuman(today)} ${today.slice(0, 4)} · across all roadmaps` }));
   top.append(tb);
+  const actions = el("div.hero-actions");
+  const revBtn = el("button.btn.sm.ghost.today-review-btn", { type: "button", text: "Weekly review" });
+  revBtn.onclick = () => openWeeklyReview();
+  actions.append(revBtn);
+  top.append(actions);
   heroEl.append(top);
   view.append(heroEl);
+
+  // Subtle Sun/Mon weekly-review nudge (dismissible per calendar week via localStorage)
+  const dow = parseDate(today).getDay();
+  const promptKey = weekReviewKey(today);
+  let dismissed = false;
+  try { dismissed = localStorage.getItem(REVIEW_DISMISS_KEY) === promptKey; } catch {}
+  if ((dow === 0 || dow === 1) && !dismissed) {
+    const banner = el("div.review-banner");
+    banner.append(el("span.rb-ico", { text: "🪞" }));
+    banner.append(el("span.rb-text", { text: dow === 1 ? "Start of the week — ready for last week's review?" : "End of the week — take 2 minutes to review your progress." }));
+    const openB = el("button.btn.sm.primary", { type: "button", text: "Open review" });
+    openB.onclick = () => openWeeklyReview(dow === 1 ? "last" : "this");
+    const disB = el("button.icon-btn.rb-dismiss", { type: "button", title: "Dismiss for this week", "aria-label": "Dismiss weekly review prompt", text: "×" });
+    disB.onclick = () => {
+      try { localStorage.setItem(REVIEW_DISMISS_KEY, promptKey); } catch {}
+      banner.remove();
+    };
+    banner.append(openB, disB);
+    view.append(banner);
+  }
 
   // effort panel — your development over time (date-selectable, cross-roadmap)
   view.append(effortPanel(mount));
@@ -404,6 +437,142 @@ function drawToday(mount) {
   }
 
   mount.append(view);
+}
+
+const REVIEW_DISMISS_KEY = "roadmaps_review_dismissed";
+function weekReviewKey(dateStr) {
+  const d = parseDate(dateStr);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function openWeeklyReview(initialWhich = "this") {
+  const today = todayStr();
+  let which = initialWhich === "last" ? "last" : "this";
+  let lastRev = null;
+  const wrap = el("div.wr-modal");
+  const seg = el("div.seg.wr-seg", { role: "group", "aria-label": "Review week" });
+  const content = el("div.wr-content");
+
+  const toPlain = html => {
+    const tpl = document.createElement("template");
+    tpl.innerHTML = String(html || "");
+    return tpl.content.textContent.replace(/\s+/g, " ").trim();
+  };
+
+  let modalCtrl = null;
+  const paint = () => {
+    for (const b of seg.children) {
+      const on = b.dataset.which === which;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    const rev = weeklyReview(today, which);
+    lastRev = rev;
+    content.innerHTML = "";
+    content.append(el("div.wr-range", { text: `${fmtDateHuman(rev.start)}, ${rev.start.slice(0, 4)} – ${fmtDateHuman(rev.end)}, ${rev.end.slice(0, 4)}` }));
+
+    const strip = el("div.wr-stats");
+    const stat = (k, v, sub) => el("div.wr-stat", {},
+      el("span.wr-k", { text: k }),
+      el("b.wr-v", { text: v }),
+      sub ? el("span.wr-s", { text: sub }) : null,
+    );
+    strip.append(
+      stat("Completed", fmtMins(rev.minsTotal), `${rev.tasksDone} task${rev.tasksDone === 1 ? "" : "s"} · ${rev.activeDays}d active`),
+      stat("Main / Side", `${fmtMins(rev.mainMins)}`, rev.sideMins ? `+ ${fmtMins(rev.sideMins)} side` : "no side mins"),
+      stat("Bonus", `${rev.bonusTasks}`, rev.bonusMins ? fmtMins(rev.bonusMins) : "optional"),
+      stat("Best day", rev.bestDay ? fmtMins(rev.bestDay.mins) : "—", rev.bestDay ? fmtDateHuman(rev.bestDay.date) : "no activity"),
+    );
+    content.append(strip);
+
+    // Slipped tasks
+    const slSec = el("div.wr-sec");
+    slSec.append(el("h4", { text: `Slipped tasks (${rev.slipped.length})` }));
+    if (!rev.slipped.length) {
+      slSec.append(el("p.wr-empty", { text: "Nothing slipped in this week." }));
+    } else {
+      const list = el("ul.wr-list");
+      for (const s of rev.slipped) {
+        const a = el("a.wr-link", { href: `#/${s.slug}/${s.curDayId}` });
+        a.append(el("span.wr-ico", { text: s.icon || "•" }));
+        a.append(el("span.wr-lbl", { text: `${toPlain(s.dayTitle)} — ${toPlain(s.label)}` }));
+        a.append(el("span.wr-meta", { text: `${fmtDateHuman(s.origDate)}${s.est ? ` · ${fmtMins(s.est)}` : ""}` }));
+        a.addEventListener("click", () => modalCtrl && modalCtrl.close());
+        list.append(el("li", {}, a));
+      }
+      slSec.append(list);
+    }
+    content.append(slSec);
+
+    // Personal notes
+    const nSec = el("div.wr-sec");
+    nSec.append(el("h4", { text: `Personal notes (${rev.notes.length})` }));
+    if (!rev.notes.length) {
+      nSec.append(el("p.wr-empty", { text: "No notes written for days in this week." }));
+    } else {
+      for (const n of rev.notes) {
+        const card = el("div.wr-note");
+        const head = el("a.wr-note-head", { href: `#/${n.slug}/${n.dayId}`, text: `${n.icon ? n.icon + " " : ""}${toPlain(n.roadmap)} · ${toPlain(n.dayTitle)} (${fmtDateHuman(n.date)})` });
+        head.addEventListener("click", () => modalCtrl && modalCtrl.close());
+        card.append(head, el("blockquote", { text: n.text }));
+        nSec.append(card);
+      }
+    }
+    content.append(nSec);
+
+    // Lightweight next-week planning checklist (ephemeral, no DB writes)
+    const pSec = el("div.wr-sec");
+    pSec.append(el("h4", { text: "Plan next week" }));
+    const planItems = [
+      rev.slipped.length ? `Reschedule or finish ${rev.slipped.length} slipped task${rev.slipped.length === 1 ? "" : "s"}` : "Confirm upcoming schedule is realistic",
+      "Check heavy days in Horizon (#/horizon)",
+      "Pick one focus goal for Monday",
+    ];
+    for (const label of planItems) {
+      pSec.append(el("label.wr-check", {}, el("input", { type: "checkbox" }), el("span", { text: label })));
+    }
+    content.append(pSec);
+  };
+
+  for (const [val, label] of [["this", "This week"], ["last", "Last week"]]) {
+    const b = el("button.seg-btn", { type: "button", text: label, dataset: { which: val } });
+    b.onclick = () => { if (which !== val) { which = val; paint(); } };
+    seg.append(b);
+  }
+  wrap.append(seg, content);
+  paint();
+
+  modalCtrl = openModal({
+    title: "Weekly review",
+    subtitle: "Live reflection derived from your completions, schedule, and notes.",
+    icon: "🪞",
+    wide: true,
+    body: wrap,
+    actions: [
+      {
+        label: "Open Insights",
+        variant: "ghost",
+        onClick: () => { window.location.hash = "#/insights"; },
+      },
+      {
+        label: "Copy Markdown",
+        variant: "ghost",
+        onClick: () => {
+          const md = weeklyReviewMarkdown(lastRev, toPlain);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(md)
+              .then(() => toast("Copied weekly review as Markdown", { type: "ok" }))
+              .catch(() => toast("Could not access clipboard", { type: "warn" }));
+          } else {
+            toast("Clipboard API unavailable", { type: "warn" });
+          }
+          return false; // keep modal open
+        },
+      },
+      { label: "Done", variant: "primary" },
+    ],
+  });
 }
 
 /* Collect recall cards from completed side-track tasks and surface a rotating

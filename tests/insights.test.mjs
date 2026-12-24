@@ -471,4 +471,38 @@ t.group("weeklyTrackSplit: Monday bucketing, mutual exclusivity, and Track balan
   store.resetAll();
 }
 
+t.group("Activity heatmap: renders in Insights, handles empty history, respects scope");
+{
+  store.resetAll();
+  localStorage.setItem("roadmaps_insights_scope", "__all__");
+  insights.renderInsights(view);
+  const hmCard = [...view.querySelectorAll(".ins-card.wide")].find(c => c.querySelector("h3")?.textContent === "Activity heatmap");
+  t.ok(!!hmCard, "Activity heatmap renders as a wide card in Insights");
+  t.ok(hmCard.textContent.includes("No activity recorded yet"), "empty history shows friendly summary");
+  t.ok(hmCard.querySelectorAll(".hm-cell.lvl-0").length > 360, "empty history renders full trailing-year grid at level 0");
+
+  // Complete a side-track task on TODAY; __all__ lights it up, __main__ stays blank
+  doneOnDate("side-bonus-test", "d01.t1", TODAY); // 40m → level 2
+  localStorage.setItem("roadmaps_insights_scope", "__all__");
+  insights.renderInsights(view);
+  const allCell = view.querySelector(`.heatmap .hm-cell[data-date="${TODAY}"]`);
+  t.eq(allCell.getAttribute("data-level"), "2", "__all__ heatmap reflects 40m side task as level 2");
+  t.ok(/40m · 1 task/.test(allCell.querySelector("title")?.textContent || ""), "cell tooltip shows duration and task count");
+
+  localStorage.setItem("roadmaps_insights_scope", "__main__");
+  insights.renderInsights(view);
+  const mainCell = view.querySelector(`.heatmap .hm-cell[data-date="${TODAY}"]`);
+  t.eq(mainCell.getAttribute("data-level"), "0", "__main__ heatmap excludes side-track task");
+
+  // Clicking a cell queues pendingEffortDate and routes to #/today
+  const renderMod = await import(new URL("render.js", base).href);
+  const targetDate = util.addDays(TODAY, -3);
+  view.querySelector(`.heatmap .hm-cell[data-date="${targetDate}"]`).dispatchEvent(new dom.window.Event("click"));
+  t.eq(dom.window.location.hash, "#/today", "clicking heatmap cell navigates to #/today");
+  renderMod.renderToday(view);
+  t.ok(view.querySelector(".effort-date")?.textContent.includes(util.fmtDateHuman(targetDate)),
+    "renderToday consumes queued heatmap date for effort panel");
+  store.resetAll();
+}
+
 t.done();

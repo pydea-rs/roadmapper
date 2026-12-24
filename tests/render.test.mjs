@@ -396,6 +396,23 @@ t.group("mixed day: ticking bonus after primary is already complete does not re-
   render.renderToday(view);
 }
 
+t.group("Today: Weekly review button opens modal and toggles This week / Last week");
+{
+  render.renderToday(view);
+  const revBtn = view.querySelector(".today-review-btn");
+  t.ok(revBtn && revBtn.textContent.includes("Weekly review"), "Today hero renders Weekly review button");
+  revBtn.click();
+  const modal = document.querySelector("#modal-root .modal");
+  t.ok(modal && modal.textContent.includes("Weekly review"), "clicking opens Weekly review modal");
+  const btns = [...modal.querySelectorAll(".wr-seg .seg-btn")];
+  t.eq(btns.length, 2, "modal has This week / Last week toggle");
+  const rangeBefore = modal.querySelector(".wr-range").textContent;
+  btns[1].click();
+  t.ok(modal.querySelector(".wr-range").textContent !== rangeBefore, "switching to Last week updates date range");
+  modal.querySelector(".modal-foot .btn.primary")?.click();
+  render.renderToday(view);
+}
+
 t.group("Today digest: a completed parent drops off the outstanding list");
 // "now" is frozen at 2026-12-04, so raylib d01.t1 (2026-12-03) is OVERDUE. A
 // parent holds no done-state of its own — completing every sub must make the

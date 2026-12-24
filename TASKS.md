@@ -441,19 +441,19 @@ Promote `bedrock`'s `library` + `daySources()` source-matching engine into a fir
 Add a focused weekly reflection card/modal in `#/today` summarizing *what got done*, *what slipped*,
 *best day*, *personal notes written that week*, and a lightweight *"Plan next week"* checklist.
 
-- [ ] 🧠 Define the review window cleanly (shared helper in `activity.js`):
+- [x] 🧠 Define the review window cleanly (shared helper in `activity.js`):
   - Default = current rolling week or last completed ISO/plan week (let user toggle **This week / Last week**).
   - Pull completed leaves & minutes (`activityByDate`), slipped/overdue tasks (`origDate` in window
     and still undone), best active day, Main vs Side split, and bonus tasks completed.
   - Pull all `note:<dayId>` entries whose day's effective date falls within the week.
-- [ ] 🛠️ Build `openWeeklyReview()` modal (and optional subtle Sunday/Monday prompt banner in
+- [x] 🛠️ Build `openWeeklyReview()` modal (and optional subtle Sunday/Monday prompt banner in
   `#/today`, dismissible per week via `localStorage` so it never nags).
-- [ ] 🛠️ Include quick-action links inside the digest: jump to any slipped task's day, open Insights
+- [x] 🛠️ Include quick-action links inside the digest: jump to any slipped task's day, open Insights
   for the active mode, and a tiny copy-to-clipboard Markdown summary button (prepares nicely for
   Phase 21).
-- [ ] ⚠️ Watch-out: never invent synthetic notes or write review state into `journey_state` unless
+- [x] ⚠️ Watch-out: never invent synthetic notes or write review state into `journey_state` unless
   explicitly desired — derive everything live from existing state + stamps.
-- [ ] ✅ Extend `tests/activity.test.mjs` (or add a small test group) verifying week window
+- [x] ✅ Extend `tests/activity.test.mjs` (or add a small test group) verifying week window
   boundaries, slipped-task detection, note collection, and Main/Side breakdown.
 
 ---
@@ -462,20 +462,20 @@ Add a focused weekly reflection card/modal in `#/today` summarizing *what got do
 Add a crisp 52-week SVG activity heatmap in Insights (respecting `All roadmaps`, `Main only`, and
 single-roadmap scopes), where each cell is clickable to inspect that day's effort in `#/today`.
 
-- [ ] 🛠️ Add a reusable `heatmap(opts)` SVG primitive in `public/assets/js/charts.js`:
+- [x] 🛠️ Add a reusable `heatmap(opts)` SVG primitive in `public/assets/js/charts.js`:
   - 52–53 columns × 7 rows (Mon–Sun), month headers, weekday labels (`Mon`, `Wed`, `Fri`), and
     4–5 intensity levels driven by CSS custom properties (theme-aware light/dark parity).
   - Accessible `<title>` tooltip per cell (`Thu Dec 24: 1h 45m · 3 tasks`).
   - Optional `onCellClick(dateStr)` callback.
-- [ ] 🛠️ Wire `heatmapCard(effort, today)` into `buildBody()` in `public/assets/js/insights.js`:
+- [x] 🛠️ Wire `heatmapCard(effort, today)` into `buildBody()` in `public/assets/js/insights.js`:
   - Bucket minutes from `effortByDate(leaves)` (respects the active Insights scope & bonus toggle).
   - Scale thresholds automatically from daily cap (`0`, `<=30m`, `<=60m`, `<=120m`, `>120m`) rather
     than noisy per-dataset maxes so a single 3h day doesn't wash out 1h days.
   - Clicking a day jumps to `#/today` pre-selected to that date (small optional `effortDate` param
     helper in `render.js` / `app.js`).
-- [ ] 🛠️ Make horizontally scrollable inside its own card container on mobile (`360px` width —
+- [x] 🛠️ Make horizontally scrollable inside its own card container on mobile (`360px` width —
   never cause horizontal page scroll).
-- [ ] ✅ Add unit assertions for `heatmap()` in `tests/charts.test.mjs` and a render smoke test in
+- [x] ✅ Add unit assertions for `heatmap()` in `tests/charts.test.mjs` and a render smoke test in
   `tests/insights.test.mjs` (including empty history & leap-year/year-boundary alignment).
 
 ---

@@ -99,4 +99,78 @@ t.eq(store.isDone(F, "d05.t1"), true, "task is marked done");
 const after = [...activity.activityByDate().values()].reduce((n, e) => n + e.mins, 0);
 t.eq(after, before, "stampless completion adds nothing to the activity log");
 
+t.group("weeklyReview — window boundaries, Main/Side/Bonus split, slipped tasks, notes, markdown");
+{
+  store.resetAll();
+  const wrMain = "wr-main", wrSide = "wr-side";
+  registry.registerRoadmap({
+    slug: wrMain, title: "WR Main", icon: "⚡", kind: "main",
+    objectives: [{ id: "m", title: "M", tier: "primary" }],
+    days: [
+      { id: "d01", date: "2026-12-14", title: "Last Mon", soft: [], tasks: [
+        { id: "t1", obj: "m", est: 30, label: "done last wk" },
+        { id: "t2", obj: "m", est: 45, label: "slipped last wk" },
+      ] },
+      { id: "d02", date: "2026-12-22", title: "This Tue", soft: [], tasks: [
+        { id: "t1", obj: "m", est: 50, label: "done this wk" },
+        { id: "b1", obj: "m", est: 20, label: "bonus this wk", optional: true },
+        { id: "t2", obj: "m", est: 25, label: "slipped this wk" },
+      ] },
+      { id: "d03", date: "2026-12-26", title: "This Sat", soft: [], tasks: [
+        { id: "t1", obj: "m", est: 40, label: "future in week" },
+      ] },
+    ],
+  });
+  registry.registerRoadmap({
+    slug: wrSide, title: "WR Side", icon: "🧱", kind: "side",
+    objectives: [{ id: "s", title: "S", tier: "primary" }],
+    days: [
+      { id: "d01", date: "2026-12-23", title: "Side Wed", soft: [], tasks: [
+        { id: "t1", obj: "s", est: 35, label: "side done" },
+      ] },
+    ],
+  });
+
+  doneOn(wrMain, "d01.t1", 2026, 12, 14);
+  doneOn(wrMain, "d02.t1", 2026, 12, 22);
+  doneOn(wrMain, "d02.b1", 2026, 12, 22);
+  doneOn(wrSide, "d01.t1", 2026, 12, 23);
+  store.setNote(wrMain, "d02", "Good momentum\nCheck edge cases.");
+  store.setNote(wrMain, "d01", "Prior week note.");
+
+  // refDate = Thu 2026-12-24
+  const thisRev = activity.weeklyReview("2026-12-24", "this");
+  t.eq(thisRev.start, "2026-12-21", "this week starts Monday 2026-12-21");
+  t.eq(thisRev.end, "2026-12-27", "this week ends Sunday 2026-12-27");
+  t.eq(thisRev.tasksDone, 3, "3 leaves completed this week");
+  t.eq(thisRev.mainMins, 50, "main mins = 50");
+  t.eq(thisRev.sideMins, 35, "side mins = 35");
+  t.eq(thisRev.bonusMins, 20, "bonus mins = 20");
+  t.eq(thisRev.bonusTasks, 1, "bonus tasks = 1");
+  t.eq(thisRev.minsTotal, 105, "total = main + side + bonus = 105");
+  t.eq(thisRev.activeDays, 2, "2 active days (Tue & Wed)");
+  t.eq(thisRev.bestDay.date, "2026-12-22", "best day = Tue Dec 22 (70m)");
+  t.eq(thisRev.bestDay.mins, 70, "best day mins = 50 + 20 = 70");
+  const wrSlippedThis = thisRev.slipped.filter(s => s.slug === wrMain);
+  t.eq(wrSlippedThis.length, 1, "only past-due undone task in wr-main this week slips (Sat future excluded)");
+  t.eq(wrSlippedThis[0].taskId, "d02.t2", "identifies d02.t2 as slipped");
+  t.eq(thisRev.notes.length, 1, "collects only this week's day notes");
+  t.ok(thisRev.notes[0].text.includes("Good momentum"), "note text preserved");
+
+  const lastRev = activity.weeklyReview("2026-12-24", "last");
+  t.eq(lastRev.start, "2026-12-14", "last week starts Monday 2026-12-14");
+  t.eq(lastRev.end, "2026-12-20", "last week ends Sunday 2026-12-20");
+  t.eq(lastRev.mainMins, 30, "last week main mins = 30");
+  const wrSlippedLast = lastRev.slipped.filter(s => s.slug === wrMain);
+  t.eq(wrSlippedLast.length, 1, "last week captures d01.t2 as slipped");
+  t.eq(lastRev.notes.length, 1, "last week captures prior week note");
+
+  const md = activity.weeklyReviewMarkdown(thisRev);
+  t.ok(md.includes("# Weekly Review") && md.includes(`Slipped (${thisRev.slipped.length})`) && md.includes("Notes (1)"),
+    "weeklyReviewMarkdown emits summary, slipped list, and notes");
+  t.ok(md.includes("  > Good momentum") && md.includes("  > Check edge cases."),
+    "multiline notes stay blockquoted in Markdown");
+  store.resetAll();
+}
+
 t.done();

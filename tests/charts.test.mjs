@@ -98,4 +98,50 @@ const lg = C.chartLegend([{ name: "A", color: "red" }, { name: "B", color: "blue
 t.eq(lg.querySelectorAll(".lg-key").length, 2, "one key per legend item");
 t.ok(lg.querySelectorAll(".lg-key")[1].classList.contains("dashed"), "the dashed flag marks its key");
 
+t.group("heatmap — 53-week Mon-Sun grid, thresholds, leap year, tooltips, click");
+{
+  const vals = new Map([
+    ["2024-02-29", 20],   // leap day → level 1 (<=30)
+    ["2024-03-01", 60],   // level 2 (<=60)
+    ["2024-03-02", 120],  // level 3 (<=120)
+    ["2024-03-03", 180],  // level 4 (>120)
+  ]);
+  let clicked = null;
+  const hm = C.heatmap({
+    endDate: "2024-03-03",  // Sunday (includes Feb 29 leap day + 2023->2024 boundary)
+    weeks: 53,
+    values: vals,
+    summaryText: "4 active days",
+    onCellClick: d => { clicked = d; },
+  });
+  t.ok(hm.querySelector(".hm-scroll svg.heatmap"), "renders scrollable SVG heatmap");
+  const cells = [...hm.querySelectorAll(".hm-cell")];
+  t.eq(cells.length, 53 * 7, "full 53×7 = 371 cells when endDate is Sunday");
+  t.ok(cells.some(c => c.getAttribute("data-date") === "2024-02-29"), "includes leap day Feb 29, 2024");
+  t.ok(cells.some(c => c.getAttribute("data-date") === "2023-12-31") && cells.some(c => c.getAttribute("data-date") === "2024-01-01"),
+    "spans year boundary cleanly");
+  t.eq(hm.querySelector('.hm-cell[data-date="2024-02-28"]').getAttribute("data-level"), "0", "0m → level 0");
+  t.eq(hm.querySelector('.hm-cell[data-date="2024-02-29"]').getAttribute("data-level"), "1", "20m → level 1");
+  t.eq(hm.querySelector('.hm-cell[data-date="2024-03-01"]').getAttribute("data-level"), "2", "60m → level 2");
+  t.eq(hm.querySelector('.hm-cell[data-date="2024-03-02"]').getAttribute("data-level"), "3", "120m → level 3");
+  t.eq(hm.querySelector('.hm-cell[data-date="2024-03-03"]').getAttribute("data-level"), "4", "180m → level 4");
+  t.eq(hm.querySelectorAll(".hm-dow").length, 3, "renders Mon, Wed, Fri weekday labels");
+  t.ok(hm.querySelectorAll(".hm-month").length >= 12, "renders month header labels");
+  t.eq(hm.querySelectorAll(".hm-swatch").length, 5, "legend displays 5 intensity swatches (0..4)");
+  t.eq(hm.querySelector(".hm-summary").textContent, "4 active days", "summary text renders");
+
+  // Click + keyboard Enter fire onCellClick with YYYY-MM-DD
+  const leap = hm.querySelector('.hm-cell[data-date="2024-02-29"]');
+  leap.dispatchEvent(new dom.window.Event("click"));
+  t.eq(clicked, "2024-02-29", "clicking a cell calls onCellClick with its date");
+  clicked = null;
+  leap.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter" }));
+  t.eq(clicked, "2024-02-29", "pressing Enter on a focused cell calls onCellClick");
+
+  // Partial final week (Thursday) skips future cells Fri..Sun
+  const thu = C.heatmap({ endDate: "2026-12-24", weeks: 52, values: {} });
+  t.eq(thu.querySelectorAll(".hm-cell").length, 51 * 7 + 4, "skips future days past Thursday endDate");
+  t.ok(!thu.querySelector('.hm-cell[data-date="2026-12-25"]'), "future day is omitted");
+}
+
 t.done();
