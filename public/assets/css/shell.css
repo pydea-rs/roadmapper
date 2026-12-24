@@ -681,3 +681,40 @@
 @media (max-width: 620px) {
   .focus-timer { left: 10px; right: 10px; bottom: 10px; width: auto; }
 }
+
+/* ------------------------------------------------------------------ *
+ *  Catch-up Planner modal (rebalance.js)
+ * ------------------------------------------------------------------ */
+.reb-modal { display: flex; flex-direction: column; gap: var(--s4); }
+.reb-summary { display: flex; flex-wrap: wrap; gap: 6px; }
+.reb-pill { font-size: var(--t-xs); font-weight: 700; padding: 3px 10px; border-radius: var(--r-pill);
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.reb-pill.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
+.reb-pill.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--border)); }
+.reb-sec-h { font-size: var(--t-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--text-3); margin-bottom: 4px; }
+.reb-sec-h.warn { color: var(--warn); }
+.reb-bars { display: flex; flex-direction: column; gap: 6px; }
+.reb-bar-row { display: grid; grid-template-columns: 82px 1fr 110px; align-items: center; gap: 8px; font-size: var(--t-xs); }
+.reb-date { font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.reb-track { position: relative; height: 10px; border-radius: 5px; background: var(--track); overflow: visible; }
+.reb-bef { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px 0 0 5px; background: var(--text-3); opacity: .65; }
+.reb-add { position: absolute; top: 0; bottom: 0; border-radius: 0 5px 5px 0; background: var(--accent); }
+.reb-cap { position: absolute; top: -2px; bottom: -2px; width: 2px; border-left: 2px dashed var(--bad); pointer-events: none; }
+.reb-val { text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reb-val.over { color: var(--bad); font-weight: 700; }
+.reb-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.reb-task { display: flex; align-items: flex-start; gap: 8px; padding: 7px 10px; border-radius: var(--r2);
+  border: 1px solid var(--border); background: var(--surface-2); cursor: pointer; }
+.reb-task input[type="checkbox"] { width: auto; margin-top: 3px; flex: none; }
+.reb-t-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.reb-t-lbl { font-size: var(--t-sm); font-weight: 600; color: var(--text); }
+.reb-t-meta { font-size: var(--t-xs); color: var(--text-3); }
+.reb-t-est { font-size: var(--t-xs); font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reb-overflow { margin-top: var(--s2); display: flex; flex-direction: column; gap: 4px; }
+.reb-ov-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px;
+  border-radius: var(--r2); border: 1px dashed color-mix(in srgb, var(--warn) 45%, var(--border)); font-size: var(--t-xs); }
+.reb-empty, .reb-empty-sm { color: var(--text-3); font-size: var(--t-sm); font-style: italic; padding: var(--s3) 0; }
+@media (max-width: 620px) {
+  .reb-bar-row { grid-template-columns: 68px 1fr 82px; }
+}

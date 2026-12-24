@@ -20,6 +20,7 @@ import {
 } from "./activity.js";
 import { dueRecallQueue, recallSummary, gradeCard, getCardState, saveCardState, fmtInterval } from "./recall.js";
 import { timerButton } from "./timer.js";
+import { openCatchupModal } from "./rebalance.js";
 import {
   $$, el, escapeHtml, fmtMins, todayStr, fmtDateHuman, relDay, dowOf,
   monthLabel, daysBetween, addDays, parseDate,
@@ -413,6 +414,17 @@ function drawToday(mount) {
   // the same principle their stats follow everywhere else.
   const main = collectDue(getMainRoadmaps(), today, mount);
   const side = collectDue(getSideRoadmaps(), today, mount);
+
+  // Surface Catch-up planner button in Today hero only when overdue tasks exist
+  if (main.overdueN + side.overdueN > 0) {
+    const catchBtn = el("button.btn.sm.ghost.today-catchup-btn", {
+      type: "button",
+      text: `Catch-up (${main.overdueN + side.overdueN})`,
+      title: "Propose a balanced catch-up plan for overdue tasks",
+    });
+    catchBtn.onclick = () => openCatchupModal({ onApplied: () => drawToday(mount) });
+    actions.prepend(catchBtn);
+  }
 
   view.append(todaySummary(main, false));
 

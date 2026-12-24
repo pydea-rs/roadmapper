@@ -14,6 +14,7 @@ import { getRoadmaps } from "./registry.js";
 import { dailyBudget, taskProgress } from "./stats.js";
 import { placement, slotMinutes, brick, openDayLens, refreshLens } from "./atlas.js";
 import { openDayMenu } from "./daymenu.js";
+import { openCatchupModal } from "./rebalance.js";
 import { getSettings } from "./ui.js";
 import { el, fmtMins, todayStr, fmtDateHuman, relDay, addDays, daysBetween, parseDate, DOW, MONTHS } from "./util.js";
 
@@ -389,6 +390,13 @@ function controls(mount, all, hidden, today) {
     seg.append(b);
   }
   right.append(seg);
+  const catchBtn = el("button.btn.sm.hz-catchup", {
+    type: "button",
+    text: "Catch-up",
+    title: "Re-distribute overdue tasks under the daily ceiling",
+  });
+  catchBtn.addEventListener("click", () => openCatchupModal({ roadmaps: lanes, onApplied: () => redraw(mount) }));
+  right.append(catchBtn);
   const t = el("button.btn.sm.hz-today", { type: "button", text: "Today" });
   t.addEventListener("click", () => jumpTo(mount, today, true));
   right.append(t);

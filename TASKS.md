@@ -332,7 +332,7 @@ When overdue tasks exist, offer a custom modal that proposes re-distributing the
 14 days strictly under the `180m` daily ceiling — previewing before/after daily load bars before
 applying moves in one click (with Undo).
 
-- [ ] 🧠 Design the greedy allocation algorithm in a new pure module `public/assets/js/rebalance.js`:
+- [x] 🧠 Design the greedy allocation algorithm in a new pure module `public/assets/js/rebalance.js`:
   - Gather overdue, non-optional, uncompleted parent tasks across the selected roadmap(s) (preserving
     per-roadmap **authored order** so prerequisite order is never broken).
   - Compute remaining daily capacity on each candidate date in `[today, today+13]` across *all*
@@ -341,16 +341,16 @@ applying moves in one click (with Undo).
     that window whose date keeps total cross-roadmap load `<= 180m`. Track unplaceable overflow
     explicitly (never silently exceed the cap or cross roadmaps).
   - Respect bonus tasks (excluded) and moved tasks (use `currentDay()`).
-- [ ] 🛠️ Build the preview modal UI (reusing `openModal` from `ui.js`):
+- [x] 🛠️ Build the preview modal UI (reusing `openModal` from `ui.js`):
   - Summary header (`X overdue · Y placed · Z unplaceable`).
   - Per-date before/after stacked load bars (`180m` ceiling line clearly marked).
   - Per-task checkboxes so the user can accept/skip individual suggested moves.
-- [ ] 🛠️ Apply accepted moves in a single batch via `store.setMove()`, capturing previous move
+- [x] 🛠️ Apply accepted moves in a single batch via `store.setMove()`, capturing previous move
   values to power one-click **Undo** via toast (mirroring `moves.js` `doMove()`).
-- [ ] 🛠️ Wire entry-point buttons in `#/today` (only shown when `overdueN > 0`) and `#/horizon`.
-- [ ] ⚠️ Watch-out: never modify `origDate` / authored roadmap files — moves only write `move:`
+- [x] 🛠️ Wire entry-point buttons in `#/today` (only shown when `overdueN > 0`) and `#/horizon`.
+- [x] ⚠️ Watch-out: never modify `origDate` / authored roadmap files — moves only write `move:`
   rows, so on-time history stays 100% honest.
-- [ ] ✅ Add `tests/rebalance.test.mjs` verifying cap enforcement across shared dates, authored-order
+- [x] ✅ Add `tests/rebalance.test.mjs` verifying cap enforcement across shared dates, authored-order
   preservation, overflow reporting, partial selection, and undo restoration.
 
 ---
