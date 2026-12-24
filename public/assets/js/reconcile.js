@@ -22,6 +22,13 @@ export function referentOf(item) {
   if (item.startsWith("done_at:")) return { kind: "task", id: item.slice(8) };
   if (item.startsWith("flag:")) { const p = item.split(":"); return { kind: "task", id: p.slice(2).join(":") }; }
   if (item.startsWith("daydate:")) return { kind: "day", id: item.slice(8) };   // a re-dated day card
+  if (item.startsWith("actual_min:")) return { kind: "task", id: item.slice(11) }; // logged focus mins
+  if (item.startsWith("sr:")) {
+    // "sr:<taskOrLeafId>:<cardIndex>" → tracks owning task/leaf id
+    const rest = item.slice(3);
+    const cut = rest.lastIndexOf(":");
+    return cut > 0 ? { kind: "task", id: rest.slice(0, cut) } : null;
+  }
   if (/^d\d+\..+/.test(item)) return { kind: "task", id: item };   // a bare task tick "d03.t2"
   return null;                                          // view/settings/other → keep
 }
@@ -37,12 +44,13 @@ export function reconcile(rm) {
   const aliases = rm.aliases || {};
   const keys = Object.keys(bucket);                     // snapshot before we mutate
   for (const [oldId, newId] of Object.entries(aliases)) {
-    for (const prefix of ["", "done_at:", "move:", "soft:", "note:", "flag:missed:", "flag:starred:"]) {
+    for (const prefix of ["", "done_at:", "move:", "soft:", "note:", "flag:missed:", "flag:starred:", "sr:", "actual_min:"]) {
       const base = prefix + oldId;
       // migrate the id itself AND any sub-leaf descendant (oldId.s1 → newId.s1) —
       // else renaming a task WITH sub-tasks would lose its leaf ticks to the prune.
+      // For "sr:" keys, also match card-index suffix (sr:oldId:0 → sr:newId:0).
       for (const from of keys) {
-        if (from !== base && !from.startsWith(base + ".")) continue;
+        if (from !== base && !from.startsWith(base + ".") && !(prefix === "sr:" && from.startsWith(base + ":"))) continue;
         const to = prefix + newId + from.slice(base.length);
         const cell = store.getCell(slug, from);
         if (cell && !store.getCell(slug, to)) {

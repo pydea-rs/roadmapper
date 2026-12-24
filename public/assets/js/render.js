@@ -18,6 +18,8 @@ import {
   activityByDate, dayEffort, trailingAvg, weekDelta, series, tasksDoneOn,
   weeklyReview, weeklyReviewMarkdown,
 } from "./activity.js";
+import { dueRecallQueue, recallSummary, gradeCard, getCardState, saveCardState, fmtInterval } from "./recall.js";
+import { timerButton } from "./timer.js";
 import {
   $$, el, escapeHtml, fmtMins, todayStr, fmtDateHuman, relDay, dowOf,
   monthLabel, daysBetween, addDays, parseDate,
@@ -428,9 +430,8 @@ function drawToday(mount) {
     }
   }
 
-  // Spaced recall — a few cards drawn from side-track material you've ALREADY
-  // completed, so earlier reading resurfaces while you work today's new topic.
-  const recall = recallReview(today);
+  // Spaced repetition recall — unlocked cards from all roadmaps (SM-2 queue).
+  const recall = recallReview(today, 4, () => drawToday(mount));
   if (recall) view.append(recall);
 
   // Desktop rail: the finder spans exactly the rows the left column uses. (A huge
@@ -580,40 +581,44 @@ export function openWeeklyReview(initialWhich = "this") {
   });
 }
 
-/* Collect recall cards from completed side-track tasks and surface a rotating
- * handful (deterministic by date, so it's stable within a day but varies across
- * days — no RNG needed). Returns null when nothing is unlocked yet. */
-function recallReview(today, limit = 4) {
-  const pool = [];
-  for (const rm of getSideRoadmaps())
-    for (const d of rm.days) for (const t of d.tasks) {
-      // parent cards unlock when the whole task is complete; a leaf's own cards
-      // unlock when that leaf is ticked — so partial progress surfaces its parts.
-      if (t.cards && t.cards.length && (t.subs ? taskComplete(rm.slug, t) : store.isDone(rm.slug, t.id)))
-        for (const c of t.cards) pool.push({ rm, day: d, card: c });
-      if (t.subs) for (const s of t.subs)
-        if (s.cards && s.cards.length && store.isDone(rm.slug, s.id))
-          for (const c of s.cards) pool.push({ rm, day: d, card: c });
-    }
-  if (!pool.length) return null;
+/* Collect unlocked recall cards across all roadmaps and render the SM-2 review
+ * queue (overdue → due today → never graded). Returns null when nothing is unlocked. */
+function recallReview(today, limit = 4, onGraded = null) {
+  const roadmaps = getRoadmaps();
+  const stats = recallSummary(roadmaps, today);
+  if (!stats.total) return null;
 
-  // rotate the start index by a tiny hash of the date → a different slice daily
-  let h = 0; for (let i = 0; i < today.length; i++) h = (h * 31 + today.charCodeAt(i)) >>> 0;
-  const start = h % pool.length;
-  const pick = [];
-  for (let i = 0; i < Math.min(limit, pool.length); i++) pick.push(pool[(start + i) % pool.length]);
-
+  const pick = dueRecallQueue(roadmaps, today, limit);
   const panel = el("div.recall-panel");
   const head = el("div.recall-head");
   head.append(el("span.recall-ico", { text: "🎴" }));
   head.append(el("span.recall-title", { text: "Recall from earlier" }));
-  head.append(el("span.recall-count", { text: `${pool.length} unlocked` }));
+  const countText = stats.due > 0
+    ? `${stats.due} due for recall`
+    : `${stats.total} unlocked · caught up`;
+  head.append(el("span.recall-count" + (stats.due > 0 ? ".due" : ""), { text: countText,
+    title: `${stats.overdue} overdue · ${stats.dueToday} due today · ${stats.fresh} new · ${stats.total} total unlocked` }));
   panel.append(head);
-  panel.append(el("div.recall-sub", { text: "Answer before you flip — retrieval is what makes it stick." }));
+
+  if (!pick.length) {
+    const nextMsg = stats.nextDue
+      ? `All caught up for today — next review ${fmtDateHuman(stats.nextDue)}.`
+      : "All caught up for today.";
+    panel.append(el("div.recall-done", { text: nextMsg }));
+    return panel;
+  }
+
+  panel.append(el("div.recall-sub", { text: "Answer before you flip, then grade how well you recalled it." }));
   const deck = el("div.recall-deck");
-  for (const { day, card } of pick) {
-    const fc = flashCard(card);
-    fc.append(el("span.fc-src", { text: day.title }));
+  for (const item of pick) {
+    const fc = flashCard(item.card, {
+      slug: item.rm.slug,
+      ownerId: item.ownerId,
+      cardIndex: item.cardIndex,
+      today,
+      onGraded,
+    });
+    fc.append(el("span.fc-src", { text: item.day.title }));
     deck.append(fc);
   }
   panel.append(deck);
@@ -1878,6 +1883,7 @@ function leafTaskRow(rm, task, isMovedIn, hostId) {
   const meta = el("div.t-meta");
   meta.append(catChip(task.cat, rm));
   if (task.est) meta.append(el("span.t-est", { html: `${clockIcon()} ${fmtMins(task.est)}` }));
+  meta.append(timerButton({ slug, leafId: task.id, label: task.lead || task.label, estMins: task.est, onLogged: rerender }));
   const chip = movedChip(rm, slug, task, isMovedIn);
   if (chip) meta.append(chip);
   const carried = carriedChip(rm, task);
@@ -1930,6 +1936,7 @@ function parentTaskRow(rm, task, isMovedIn, hostId) {
   const meta = el("div.t-meta");
   meta.append(catChip(task.cat, rm));
   if (task.est) meta.append(el("span.t-est", { html: `${clockIcon()} ${fmtMins(task.est)}` }));
+  meta.append(timerButton({ slug, leafId: task.id, label: task.lead || task.label, estMins: task.est, onLogged: rerender }));
   const chip = movedChip(rm, slug, task, isMovedIn);
   if (chip) meta.append(chip);
   const carried = carriedChip(rm, task);
@@ -1987,6 +1994,7 @@ function subRow(rm, parent, sub, hostId) {
   const meta = el("div.t-meta");
   if (sub.cat && sub.cat !== parent.cat) meta.append(catChip(sub.cat, rm));
   if (sub.est) meta.append(el("span.t-est", { html: `${clockIcon()} ${fmtMins(sub.est)}` }));
+  meta.append(timerButton({ slug, leafId: sub.id, label: sub.label || sub.lead, estMins: sub.est, onLogged: rerender }));
   bodyEl.append(meta);
   const recall = taskRecall(rm, sub);
   if (recall) bodyEl.append(recall);
@@ -2053,6 +2061,7 @@ function bonusRow(rm, task, hostId) {
   const meta = el("div.t-meta");
   meta.append(catChip(task.cat, rm));
   if (task.est) meta.append(el("span.t-est", { html: `${clockIcon()} ${fmtMins(task.est)}` }));
+  meta.append(timerButton({ slug, leafId: task.id, label: task.lead || task.label, estMins: task.est, onLogged: rerender }));
   if (task.fallback) meta.append(el("span.t-est", { text: `· or short: ${task.fallback.label.replace(/<[^>]+>/g,"")}` }));
   const carried = carriedChip(rm, task);
   if (carried) meta.append(carried);
@@ -2179,18 +2188,67 @@ function taskLabelBlock(task) {
  * They stay hidden until the task is DONE, then surface as a foldable deck so
  * revisiting a completed day is active recall, not re-reading. One card = a
  * button that flips question → answer on click (keyboard-accessible). */
-function flashCard(card) {
-  const fc = el("button.flashcard", { type: "button", "aria-expanded": "false",
-    "aria-label": "Reveal answer" });
-  fc.append(el("span.fc-q", { html: card.q }));
-  const a = el("span.fc-a", { html: card.a });
-  const hint = el("span.fc-hint", { text: "tap to reveal" });
-  fc.append(a); fc.append(hint);
-  fc.onclick = () => {
+function flashCard(card, sr = null) {
+  if (!sr) {
+    const fc = el("button.flashcard", { type: "button", "aria-expanded": "false",
+      "aria-label": "Reveal answer" });
+    fc.append(el("span.fc-q", { html: card.q }));
+    fc.append(el("span.fc-a", { html: card.a }));
+    fc.append(el("span.fc-hint", { text: "tap to reveal" }));
+    fc.onclick = () => {
+      const open = fc.classList.toggle("revealed");
+      fc.setAttribute("aria-expanded", open ? "true" : "false");
+      fc.setAttribute("aria-label", open ? "Hide answer" : "Reveal answer");
+    };
+    return fc;
+  }
+
+  // Gradable SM-2 card: non-nested <button class="fc-flip"> + sibling grading row
+  const today = sr.today || todayStr();
+  let curState = getCardState(sr.slug, sr.ownerId, sr.cardIndex);
+  const fc = el("div.flashcard.gradable");
+  const flip = el("button.fc-flip", { type: "button", "aria-expanded": "false", "aria-label": "Reveal answer" });
+  flip.append(el("span.fc-q", { html: card.q }));
+  flip.append(el("span.fc-a", { html: card.a }));
+  flip.append(el("span.fc-hint", { text: "tap to reveal" }));
+  const toggleReveal = () => {
     const open = fc.classList.toggle("revealed");
-    fc.setAttribute("aria-expanded", open ? "true" : "false");
-    fc.setAttribute("aria-label", open ? "Hide answer" : "Reveal answer");
+    flip.setAttribute("aria-expanded", open ? "true" : "false");
+    flip.setAttribute("aria-label", open ? "Hide answer" : "Reveal answer");
   };
+  flip.onclick = e => { if (e && e.stopPropagation) e.stopPropagation(); toggleReveal(); };
+  fc.onclick = e => {
+    if (e && e.target && e.target.closest && e.target.closest(".fc-grade")) return;
+    toggleReveal();
+  };
+  fc.append(flip);
+
+  const gradeRow = el("div.fc-grade", { role: "group", "aria-label": "Rate recall" });
+  const statusEl = el("span.fc-sr-meta");
+  const updateStatus = st => {
+    statusEl.textContent = st ? `next ${fmtDateHuman(st.due)}` : "";
+    statusEl.hidden = !st;
+  };
+  const renderGrades = () => {
+    gradeRow.innerHTML = "";
+    for (const [rating, label] of [["again", "Again"], ["hard", "Hard"], ["good", "Good"]]) {
+      const next = gradeCard(curState, rating, today);
+      const b = el(`button.fc-gbtn.${rating}`, { type: "button", dataset: { rating } });
+      b.append(el("span.fg-lbl", { text: label }), el("span.fg-int", { text: fmtInterval(next.i) }));
+      b.onclick = () => {
+        saveCardState(sr.slug, sr.ownerId, sr.cardIndex, next);
+        curState = next;
+        updateStatus(curState);
+        renderGrades();
+        if (sr.onGraded) sr.onGraded(next, rating);
+        else fc.classList.remove("revealed");
+      };
+      gradeRow.append(b);
+    }
+  };
+  renderGrades();
+  updateStatus(curState);
+  fc.append(gradeRow, statusEl);
   return fc;
 }
 /* The per-task recall block: null unless the task is done and has cards. A parent
@@ -2206,7 +2264,10 @@ function taskRecall(rm, task) {
   head.append(el("span.trh-label", { html: `Recall <b>${task.cards.length}</b>` }));
   head.append(el("span.trh-caret", { html: caretIcon() }));
   const deck = el("div.t-recall-deck");
-  for (const c of task.cards) deck.append(flashCard(c));
+  const today = todayStr();
+  task.cards.forEach((c, idx) => deck.append(flashCard(c, {
+    slug: rm.slug, ownerId: task.id, cardIndex: idx, today,
+  })));
   head.onclick = () => {
     const open = wrap.classList.toggle("open");
     head.setAttribute("aria-expanded", open ? "true" : "false");

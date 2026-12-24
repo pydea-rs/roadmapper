@@ -262,7 +262,7 @@ export function validateAll() {
     // authored id beginning with one of these would collide with that family's cell
     // and be misclassified by reconcile.referentOf → a false-positive prune or a
     // missed orphan. Forbid the overlap up front.
-    const RESERVED = ["move:", "soft:", "seen:", "flag:", "note:", "done_at:", "daydate:"];
+    const RESERVED = ["move:", "soft:", "seen:", "flag:", "note:", "done_at:", "daydate:", "sr:", "actual_min:"];
     const reserved = id => RESERVED.some(p => String(id).startsWith(p));
     // Id SHAPES the state layer depends on: reconcile recognises a bare task tick by
     // "d<digits>.<task>", and a dot/colon inside a local id would break the

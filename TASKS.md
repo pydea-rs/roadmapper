@@ -360,25 +360,25 @@ Add a lightweight, pause/resume focus timer on tasks (classic stopwatch or Pomod
 optional logging of **actual minutes vs estimated minutes** into a `meta` key, feeding an
 *Estimation Accuracy* chart in Insights.
 
-- [ ] 🧠 Define state storage format (no DB schema changes needed):
+- [x] 🧠 Define state storage format (no DB schema changes needed):
   - Key: `actual_min:<leafId>` (`kind: "meta"`, value: integer minutes string, e.g. `"42"`).
   - Add `"actual_min:"` to `reconcile.js` (`referentOf`) and `registry.js` (`RESERVED`) so
     renamed/pruned tasks are handled cleanly and IDs cannot collide.
   - Keep active/paused running timer state in `localStorage` (survives rerenders/tab switches) and
     only persist completed logged minutes to SQLite.
-- [ ] 🛠️ Create `public/assets/js/timer.js`:
+- [x] 🛠️ Create `public/assets/js/timer.js`:
   - Singleton floating mini-pill (docked bottom-left, unobtrusive, keyboard-accessible) supporting
     Focus/Stopwatch mode and optional `25/5` Pomodoro preset.
   - Controls: Start / Pause / Reset / "Log & stop" (optional auto-prompt to tick task done on finish).
   - Audio/title indicator toggle (no nagging browser notification permissions required).
-- [ ] 🛠️ Add a subtle timer trigger button beside the estimate (`t-est`) on task/sub-task rows in
+- [x] 🛠️ Add a subtle timer trigger button beside the estimate (`t-est`) on task/sub-task rows in
   `render.js` and `openDayLens()` in `atlas.js` (keeping card layout clean on mobile).
-- [ ] 🛠️ Add an **Estimation accuracy** chart in `insights.js`:
+- [x] 🛠️ Add an **Estimation accuracy** chart in `insights.js`:
   - Compare logged `actual_min` vs authored `est` by category (`read`, `watch`, `code`, `project`,
     etc.), only appearing once at least 3 tasks have logged actual minutes (hbars or diverging bars).
-- [ ] ⚠️ Watch-out: never mix `actual_min` into `stats.js` `invested` / `remaining` / ETA formulas
+- [x] ⚠️ Watch-out: never mix `actual_min` into `stats.js` `invested` / `remaining` / ETA formulas
   until explicitly opted in — keep estimated and actual clearly labelled.
-- [ ] ✅ Add `tests/timer.test.mjs` covering timer state transitions, `actual_min:` persistence +
+- [x] ✅ Add `tests/timer.test.mjs` covering timer state transitions, `actual_min:` persistence +
   `reconcile.js` aliasing/pruning, and accuracy aggregation in Insights.
 
 ---
@@ -387,26 +387,26 @@ optional logging of **actual minutes vs estimated minutes** into a `meta` key, f
 Upgrade the existing `t.cards` recall flashcards from a static date-rotated sample into a true
 SM-2 spaced-repetition queue with `Again / Hard / Good` grading persisted in SQLite.
 
-- [ ] 🧠 Design compact state keys (no schema migration):
+- [x] 🧠 Design compact state keys (no schema migration):
   - Key: `sr:<taskOrLeafId>:<cardIndex>` (`kind: "meta"`, value: compact JSON
     `{"e":2.5,"i":1,"r":0,"due":"2026-12-25"}` — ease, interval days, reps, next due YYYY-MM-DD).
   - Register `"sr:"` in `registry.js` (`RESERVED`) and map it in `reconcile.js` (`referentOf`)
     to the owning task/leaf id so renames/prunes never orphan silently.
   - ⚠️ Content-authoring note: card index is stable as long as new cards are appended; note this
     in `DESIGN.md` if adopted.
-- [ ] 🛠️ Create pure SM-2 scheduler `public/assets/js/recall.js`:
+- [x] 🛠️ Create pure SM-2 scheduler `public/assets/js/recall.js`:
   - Pure `gradeCard(prev, rating, today)` for `"again" | "hard" | "good"` (clamping ease `>= 1.3`).
   - Queue builder `dueRecallQueue(roadmaps, today, limit)`: prioritizes overdue cards first, then
     due-today, then never-graded unlocked cards, falling back to oldest-seen.
   - Option to include *all* roadmaps with `cards` (currently `render.js` `recallReview()` scans
     `getSideRoadmaps()`; extend smoothly if main roadmaps add cards later).
-- [ ] 🛠️ Update `flashCard()` and `recallReview()` in `public/assets/js/render.js`:
+- [x] 🛠️ Update `flashCard()` and `recallReview()` in `public/assets/js/render.js`:
   - After revealing an answer, show `Again · Hard · Good` buttons with next-interval preview hints
     (e.g. `1d`, `3d`, `6d`).
   - Show a compact `N due for recall` counter and allow grading through the session queue cleanly.
-- [ ] 🛠️ Style buttons and due/completed feedback in `public/assets/css/roadmap.css` (light/dark,
+- [x] 🛠️ Style buttons and due/completed feedback in `public/assets/css/roadmap.css` (light/dark,
   touch-friendly hit targets).
-- [ ] ✅ Add `tests/recall.test.mjs` testing SM-2 intervals, ease clamping, due-queue sorting,
+- [x] ✅ Add `tests/recall.test.mjs` testing SM-2 intervals, ease clamping, due-queue sorting,
   persistence via `store.js`, and `reconcile.js` handling.
 
 ---

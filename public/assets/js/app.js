@@ -13,6 +13,7 @@ import { renderInsights } from "./insights.js";
 import { renderBookmarks } from "./bookmarks.js";
 import { renderHorizon } from "./horizon.js";
 import { installPaletteShortcut, invalidatePaletteIndex, closePalette } from "./palette.js";
+import { restoreTimer } from "./timer.js";
 import { closeLens } from "./atlas.js";
 import { sidebarStats, dayDate } from "./stats.js";
 import { reconcile } from "./reconcile.js";
@@ -115,6 +116,7 @@ async function startApp() {
     wireLiveRefresh();
   }
   invalidatePaletteIndex();
+  restoreTimer(() => repaintView());
   setupGoTop();
   route();
   updateSidebar();

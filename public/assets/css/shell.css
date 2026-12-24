@@ -644,3 +644,40 @@
   .pal-overlay { align-items: flex-end; padding: var(--s3) 0 0; }
   .pal-panel { width: 100%; max-height: 82vh; border-radius: var(--r4) var(--r4) 0 0; }
 }
+
+/* ------------------------------------------------------------------ *
+ *  Floating Focus / Pomodoro Timer Pill & inline task trigger
+ * ------------------------------------------------------------------ */
+.t-timer-wrap { display: inline-flex; align-items: center; gap: 4px; }
+.t-timer-btn { display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 50%; color: var(--text-3);
+  transition: background var(--dur-fast), color var(--dur-fast); }
+.t-timer-btn:hover, .t-timer-btn:focus-visible { background: var(--accent-soft); color: var(--accent); }
+.t-actual { font-size: var(--t-xs); color: var(--ok); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.focus-timer { position: fixed; left: 16px; bottom: 16px; z-index: 80;
+  display: flex; flex-direction: column; gap: 6px; width: min(320px, calc(100vw - 32px));
+  padding: 10px 12px; border-radius: var(--r3); background: var(--surface);
+  border: 1px solid var(--border-2); box-shadow: var(--shadow-lg); }
+.focus-timer.running { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.focus-timer.break { border-color: color-mix(in srgb, var(--ok) 55%, var(--border)); }
+.ft-top { display: flex; align-items: center; gap: 8px; }
+.ft-clock { font-family: var(--font-mono); font-size: 18px; font-weight: 800;
+  color: var(--text); font-variant-numeric: tabular-nums; flex: none; }
+.focus-timer.running .ft-clock { color: var(--accent); }
+.focus-timer.break .ft-clock { color: var(--ok); }
+.ft-label { flex: 1; min-width: 0; font-size: var(--t-xs); font-weight: 600; color: var(--text-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft-ctrls { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.ft-btn { font-size: var(--t-xs); font-weight: 700; padding: 4px 8px; border-radius: var(--r1);
+  border: 1px solid var(--border-2); background: var(--surface-2); color: var(--text-2); }
+.ft-btn:hover { background: var(--surface-3); color: var(--text); }
+.ft-btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+.ft-btn.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); margin-left: auto; }
+.ft-btn.ok:hover { background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
+.ft-icon { width: 24px; height: 24px; border-radius: var(--r1); display: grid; place-items: center;
+  font-size: 13px; color: var(--text-3); }
+.ft-icon:hover { background: var(--surface-3); color: var(--text); }
+@media (max-width: 620px) {
+  .focus-timer { left: 10px; right: 10px; bottom: 10px; width: auto; }
+}

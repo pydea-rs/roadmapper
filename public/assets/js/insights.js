@@ -17,6 +17,7 @@ import { openModal, toast } from "./ui.js";
 import { buildStudyLogRows, toMarkdown, toCSV } from "./exportlog.js";
 import { plainText } from "./atlas.js";
 import { setPendingEffortDate } from "./render.js";
+import { getActualMins } from "./timer.js";
 import {
   el, todayStr, parseDate, addDays, daysBetween, fmtDate, fmtMins,
   fmtDateHuman, MONTHS, clamp, pct, downloadFile,
@@ -291,6 +292,29 @@ export function weeklyTrackSplit(today, maxWeeks = 16) {
   let weeks = [...byWeek.values()].sort((a, b) => a.week < b.week ? -1 : a.week > b.week ? 1 : 0);
   if (maxWeeks > 0 && weeks.length > maxWeeks) weeks = weeks.slice(weeks.length - maxWeeks);
   return weeks;
+}
+
+/** Aggregate logged `actual_min:<leafId>` vs authored `est` by category.
+ *  Strictly informational — never touches stats.js invested/remaining/ETA. */
+export function estimationAccuracy(leaves) {
+  const byCat = new Map();
+  let count = 0;
+  for (const l of leaves) {
+    const actual = getActualMins(l.slug, l.id);
+    if (actual <= 0) continue;
+    count++;
+    if (!l.est || l.est <= 0) continue;
+    const cat = l.cat || "read";
+    let e = byCat.get(cat);
+    if (!e) { e = { cat, count: 0, est: 0, actual: 0 }; byCat.set(cat, e); }
+    e.count++; e.est += l.est; e.actual += actual;
+  }
+  const rows = [...byCat.values()].map(e => ({
+    ...e,
+    ratio: e.est > 0 ? e.actual / e.est : 0,
+    deltaPct: e.est > 0 ? Math.round(((e.actual - e.est) / e.est) * 100) : 0,
+  })).sort((a, b) => b.count - a.count || (a.cat < b.cat ? -1 : a.cat > b.cat ? 1 : 0));
+  return { count, rows };
 }
 
 /** date → {req, bonus, tasks} minutes completed that calendar day. */
@@ -599,6 +623,14 @@ function buildBody(scope) {
       trackBalanceChart(trackWeeks)));
   }
 
+  // estimation accuracy (only shown once at least 3 tasks have logged actual_min)
+  const acc = estimationAccuracy(leaves);
+  if (acc.count >= 3 && acc.rows.length) {
+    grid.append(card("Estimation accuracy",
+      "Logged actual minutes vs. authored estimates (does not affect progress or ETA).",
+      accuracyChart(acc.rows)));
+  }
+
   out.push(grid);
 
   // moves footnote
@@ -903,6 +935,18 @@ function heatmapCard(effort, today) {
   return card("Activity heatmap",
     "Trailing year of completed effort (required + bonus). Click any day to inspect it in Today.",
     hm, "wide");
+}
+
+function accuracyChart(rows) {
+  const maxPct = Math.max(100, ...rows.map(r => Math.round(r.ratio * 100)));
+  return hbars(rows.map(r => ({
+    label: capital(r.cat),
+    value: Math.round(r.ratio * 100),
+    max: maxPct,
+    color: r.deltaPct > 20 ? "var(--bad)" : r.deltaPct > 5 ? "var(--warn)" : "var(--ok)",
+    valText: `${r.deltaPct > 0 ? "+" : ""}${r.deltaPct}%`,
+    sub: `${fmtMins(r.actual)} actual vs ${fmtMins(r.est)} est · ${r.count} task${r.count === 1 ? "" : "s"}`,
+  })));
 }
 
 function trackBalanceChart(weeks) {

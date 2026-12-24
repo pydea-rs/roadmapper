@@ -17,6 +17,7 @@ import { currentDay, carriedFrom, dayDate, taskProgress } from "./stats.js";
 import { makeDraggable, installDayDrop, openMovePicker } from "./moves.js";
 import { openDayMenu } from "./daymenu.js";
 import { checkIcon, getSettings } from "./ui.js";
+import { timerButton } from "./timer.js";
 import { el, fmtMins, todayStr, fmtDateHuman, relDay, addDays, monthLabel, parseDate, pct, DOW, MONTHS } from "./util.js";
 
 /* ================================================================== *
@@ -384,6 +385,7 @@ function lensTask(rm, task, slot, o) {
   const meta = el("div.lens-meta");
   meta.append(el("span.chip", { text: task.cat || "alt", style: `--chip:var(--cat-${task.cat || "alt"}, var(--cat-alt))` }));
   if (task.est) meta.append(el("span.lens-est", { text: fmtMins(task.est) }));
+  if (!task.subs) meta.append(timerButton({ slug, leafId: task.id, label: task.lead || task.label, estMins: task.est, onLogged: o.changed }));
   if (task.subs) meta.append(el("span.lens-est", { text: `${p.done}/${p.total} parts` }));
   if (task.day !== slot.day.id) {
     const od = rm.daysById.get(task.day);
@@ -403,6 +405,7 @@ function lensTask(rm, task, slot, o) {
       sr.append(scb);
       sr.append(el("span.lens-slabel", { html: s.label || s.lead || "" }));
       if (s.est) sr.append(el("span.lens-est", { text: fmtMins(s.est) }));
+      sr.append(timerButton({ slug, leafId: s.id, label: s.label || s.lead, estMins: s.est, onLogged: o.changed }));
       subs.append(sr);
     }
     body.append(subs);

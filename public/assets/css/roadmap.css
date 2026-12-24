@@ -458,6 +458,30 @@
 .flashcard.revealed .fc-hint { display: none; }
 .fc-src { display: block; margin-top: 7px; font-size: var(--t-xs); color: var(--text-3);
   font-style: italic; opacity: .85; }
+.flashcard.gradable { padding: 0; overflow: hidden; }
+.fc-flip { display: block; width: 100%; padding: 10px 12px; text-align: left; cursor: pointer;
+  background: none; border: 0; color: inherit; font: inherit; }
+.fc-grade { display: none; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 12px 10px; }
+.flashcard.gradable.revealed .fc-grade { display: grid; }
+.fc-gbtn { display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 38px; padding: 4px 6px; border-radius: var(--r1); border: 1px solid var(--border-2);
+  background: var(--surface-2); font-size: var(--t-xs); font-weight: 700; cursor: pointer;
+  transition: transform var(--dur-fast), border-color var(--dur-fast), background var(--dur-fast); }
+.fc-gbtn:hover { transform: translateY(-1px); }
+.fc-gbtn .fg-int { font-weight: 600; font-size: 10px; opacity: .8; font-variant-numeric: tabular-nums; }
+.fc-gbtn.again { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, var(--border)); }
+.fc-gbtn.again:hover { background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
+.fc-gbtn.hard { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--border)); }
+.fc-gbtn.hard:hover { background: color-mix(in srgb, var(--warn) 12%, var(--surface)); }
+.fc-gbtn.good { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
+.fc-gbtn.good:hover { background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
+.fc-sr-meta { display: block; padding: 0 12px 8px; font-size: 10px; color: var(--text-3);
+  font-variant-numeric: tabular-nums; }
+.fc-sr-meta[hidden] { display: none; }
+.flashcard.gradable .fc-src { padding: 0 12px 10px; margin-top: 0; }
+.recall-count.due { color: var(--accent-ink, var(--accent)); background: var(--accent-soft);
+  padding: 2px 8px; border-radius: var(--r-pill); }
+.recall-done { margin-top: 8px; font-size: var(--t-sm); color: var(--ok); font-weight: 600; }
 
 /* ---- Today · "Recall from earlier" — spaced review of unlocked cards ---- */
 .recall-panel { margin-top: var(--s4); padding: var(--s4); border-radius: var(--r2);
