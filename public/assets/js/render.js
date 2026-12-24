@@ -1692,8 +1692,9 @@ function leafTaskRow(rm, task, isMovedIn, hostId) {
   cb.onclick = () => {
     lastToggled = task.id; lastToggledHost = hostId;
     const willDo = !store.isDone(slug, task.id);
+    const wasComplete = isDayComplete(rm, hostId);
     store.setTask(slug, task.id, willDo);
-    if (willDo && currentDay(rm, slug, task) === hostId && isDayComplete(rm, hostId)) celebrateDay = hostId;
+    if (willDo && !wasComplete && currentDay(rm, slug, task) === hostId && isDayComplete(rm, hostId)) celebrateDay = hostId;
     rerender();
   };
   row.append(cb);
@@ -1733,8 +1734,9 @@ function parentTaskRow(rm, task, isMovedIn, hostId) {
     e && e.stopPropagation();
     lastToggled = task.id; lastToggledHost = hostId;
     const willDo = !prog.complete;                 // complete → clear all; else → do all
+    const wasComplete = isDayComplete(rm, hostId);
     setAllSubs(slug, task, willDo);
-    if (willDo && currentDay(rm, slug, task) === hostId && isDayComplete(rm, hostId)) celebrateDay = hostId;
+    if (willDo && !wasComplete && currentDay(rm, slug, task) === hostId && isDayComplete(rm, hostId)) celebrateDay = hostId;
     rerender();
   };
   row.append(cb);
@@ -1796,8 +1798,9 @@ function subRow(rm, parent, sub, hostId) {
     e && e.stopPropagation();
     lastToggled = sub.id; lastToggledHost = hostId;
     const willDo = !store.isDone(slug, sub.id);
+    const wasComplete = isDayComplete(rm, hostId);
     store.setTask(slug, sub.id, willDo);
-    if (willDo && currentDay(rm, slug, parent) === hostId && isDayComplete(rm, hostId)) celebrateDay = hostId;
+    if (willDo && !wasComplete && currentDay(rm, slug, parent) === hostId && isDayComplete(rm, hostId)) celebrateDay = hostId;
     rerender();
   };
   row.append(cb);
@@ -1865,8 +1868,9 @@ function bonusRow(rm, task, hostId) {
   cb.onclick = () => {
     lastToggled = task.id; lastToggledHost = hostId;
     const willDo = !store.isDone(slug, task.id);
+    const wasComplete = hostId ? isDayComplete(rm, hostId) : false;
     store.setTask(slug, task.id, willDo);
-    if (willDo && hostId && currentDay(rm, slug, task) === hostId && isDayComplete(rm, hostId)) celebrateDay = hostId;
+    if (willDo && !wasComplete && hostId && currentDay(rm, slug, task) === hostId && isDayComplete(rm, hostId)) celebrateDay = hostId;
     rerender();
   };
   row.append(cb);

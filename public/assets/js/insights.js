@@ -15,6 +15,7 @@ import { computeAll, dayDate, currentDay, planEndDate, PACE_TOLERANCE_PTS } from
 import { lineChart, barChart, donut, hbars } from "./charts.js";
 import { openModal, toast } from "./ui.js";
 import { buildStudyLogRows, toMarkdown, toCSV } from "./exportlog.js";
+import { plainText } from "./atlas.js";
 import {
   el, todayStr, parseDate, addDays, daysBetween, fmtDate, fmtMins,
   fmtDateHuman, MONTHS, clamp, pct, downloadFile,
@@ -236,9 +237,9 @@ export function slippageForecast(leaves, today, planEnd = null) {
   const pastPlanEnd = !!(planEnd && planEnd < today);
   let daysLeft = null;
   if (remainingMins > 0 && recentMins > 0) {
-    daysLeft = Math.ceil(remainingMins / avgMinsPerDay);
+    daysLeft = Math.ceil((remainingMins * FORECAST_WINDOW_DAYS) / recentMins);
   } else if (remainingMins === 0 && recentLeaves > 0) {
-    daysLeft = Math.ceil(remainingLeaves / (recentLeaves / FORECAST_WINDOW_DAYS));
+    daysLeft = Math.ceil((remainingLeaves * FORECAST_WINDOW_DAYS) / recentLeaves);
   }
 
   if (daysLeft === null) {
@@ -456,7 +457,7 @@ function openExportModal(initialScope) {
             includeNotes: notesCb.checked,
           });
           const slugTag = sc === ALL ? "all" : sc === MAIN ? "main" : sc;
-          const scopeLabel = sc === ALL ? "All roadmaps" : sc === MAIN ? "Main roadmaps only" : (getRoadmap(sc)?.title || sc);
+          const scopeLabel = sc === ALL ? "All roadmaps" : sc === MAIN ? "Main roadmaps only" : plainText(getRoadmap(sc)?.title || sc);
           const today = todayStr();
           const filename = `study-log-${slugTag}-${today}.${fmt}`;
           if (fmt === "csv") {

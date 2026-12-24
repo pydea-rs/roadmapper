@@ -358,6 +358,11 @@ t.group("slippageForecast: rolling 28-day pace, drift signs, and edge cases");
 
   // Empty required list
   t.eq(insights.slippageForecast([], TODAY, "2026-12-20"), null, "no required leaves → null");
+
+  // Exact integer arithmetic avoids IEEE 754 off-by-one (150 / (150 / 28) → 29 instead of 28)
+  const fpExact = insights.slippageForecast([day(150, true, TODAY), day(150, false, null)], TODAY, "2027-01-04");
+  t.eq(fpExact.daysLeft, 28, "150m remaining at 150m/28d = exactly 28 days (no float ceil overshoot)");
+  t.eq(fpExact.driftDays, 0, "driftDays is 0 when finish lands exactly on planEnd");
 }
 
 t.group("slippageForecast UI: renders card, fallback text, and separates __all__ vs __main__");

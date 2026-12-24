@@ -250,6 +250,7 @@
   box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--accent) 24%, transparent), var(--shadow); }
 .day.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
 .day.complete { border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
+.day.sec-only.complete { border-color: var(--border-2); }
 .day.past { opacity: .82; }
 .day.dragover { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 

@@ -375,6 +375,27 @@ t.group("secondary-only day card shows muted sec ring and completes without alte
   render.renderToday(view);
 }
 
+t.group("mixed day: ticking bonus after primary is already complete does not re-fire Day complete toast");
+{
+  const igo = reg.getRoadmap("interp-go");
+  const mixedDay = igo.days.find(d => d.tasks.some(x => !x.optional) && d.tasks.some(x => x.optional));
+  store.resetRoadmap("interp-go");
+  // Pre-complete every required primary task on mixedDay
+  for (const task of mixedDay.tasks) {
+    if (task.optional) continue;
+    for (const leaf of (task.subs || [task])) store.setTask("interp-go", leaf.id, true);
+  }
+  const toastRoot = document.getElementById("toast-root");
+  if (toastRoot) toastRoot.innerHTML = "";
+  render.renderRoadmap(igo, view);
+  const bonusCb = view.querySelector(`.day[data-day="${mixedDay.id}"] .bonus-track .task.bonus .checkbox`);
+  bonusCb.onclick();
+  t.ok(!toastRoot || !/Day complete/.test(toastRoot.textContent),
+    "ticking bonus on an already-complete day does not fire another 'Day complete' toast");
+  store.resetRoadmap("interp-go");
+  render.renderToday(view);
+}
+
 t.group("Today digest: a completed parent drops off the outstanding list");
 // "now" is frozen at 2026-12-04, so raylib d01.t1 (2026-12-03) is OVERDUE. A
 // parent holds no done-state of its own — completing every sub must make the
