@@ -28,10 +28,10 @@ t.deep(registry.validateAll(), [], "validateAll() reports no problems");
 // shift (exactly like the frozen-now anchors in render.test / insights.test).
 t.group("roadmap date anchors (a bad or asymmetric shift must fail here)");
 const ANCHORS = {
-  "rust-fastapi": { first: "2026-11-07", last: "2027-10-08" },
-  "interp-go":    { first: "2026-11-07", last: "2027-10-15" },
-  "bedrock":      { first: "2026-11-08", last: "2028-02-17" },
-  "raylib":       { first: "2026-11-08", last: "2027-08-13" },
+  "rust-fastapi": { first: "2026-12-02", last: "2027-11-02" },
+  "interp-go":    { first: "2026-12-02", last: "2027-11-09" },
+  "bedrock":      { first: "2026-12-03", last: "2028-03-13" },
+  "raylib":       { first: "2026-12-03", last: "2027-09-07" },
 };
 for (const [slug, a] of Object.entries(ANCHORS)) {
   const rm = registry.getRoadmap(slug);
