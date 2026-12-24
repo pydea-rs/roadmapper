@@ -484,7 +484,7 @@ single-roadmap scopes), where each cell is clickable to inspect that day's effor
 Add an instant, keyboard-first command palette (`Ctrl+K` / `Cmd+K` / `/` when not typing in an
 input) for fuzzy search across tasks, days, notes, sources, and views.
 
-- [ ] 🛠️ Create `public/assets/js/palette.js`:
+- [x] 🛠️ Create `public/assets/js/palette.js`:
   - Build a lightweight in-memory search index lazily on first open (invalidated on roadmap reload
     or note edit) covering:
     - Global views (`Today`, `Insights`, `Horizon`, `Library`, `Bookmarks`).
@@ -494,14 +494,14 @@ input) for fuzzy search across tasks, days, notes, sources, and views.
     - User personal notes (`store.getNote`).
     - Catalogued sources from `library`.
   - Simple scored substring + token fuzzy matcher (no external dependency, fast on ~1,500 items).
-- [ ] 🛠️ Custom modal overlay with:
+- [x] 🛠️ Custom modal overlay with:
   - Input autofocus, `ArrowUp`/`ArrowDown` selection, `Enter` execute, `Esc` close, focus return.
   - Result grouping with icons, roadmap accent dot, and completion/date badge.
   - Quick commands (e.g. `"Toggle theme"`, `"Go to Today"`, `"Insights: Main only"`).
-- [ ] 🛠️ Wire global keydown listener in `app.js` (ignoring shortcuts when focus is inside
+- [x] 🛠️ Wire global keydown listener in `app.js` (ignoring shortcuts when focus is inside
   `input`, `textarea`, `select`, or `[contenteditable]`, and skipping while locked behind the gate).
-- [ ] 🛠️ Add minimal styling in `public/assets/css/shell.css` (light/dark, mobile-safe sheet).
-- [ ] ✅ Add `tests/palette.test.mjs` covering ranking accuracy, HTML stripping, note search,
+- [x] 🛠️ Add minimal styling in `public/assets/css/shell.css` (light/dark, mobile-safe sheet).
+- [x] ✅ Add `tests/palette.test.mjs` covering ranking accuracy, HTML stripping, note search,
   shortcut guard when typing, and keyboard navigation.
 
 ---

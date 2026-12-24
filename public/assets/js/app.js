@@ -8,10 +8,11 @@ import "../../roadmaps/_index.js";
 import { getRoadmaps, getRoadmap, validateAll } from "./registry.js";
 import * as store from "./store.js";
 import * as sync from "./sync.js";
-import { renderRoadmap, renderToday, setRenderHooks, rerender, initDayRest, releaseView, revealDay, currentDayOf } from "./render.js";
+import { renderRoadmap, renderToday, setRenderHooks, rerender, initDayRest, releaseView, revealDay, currentDayOf, openWeeklyReview } from "./render.js";
 import { renderInsights } from "./insights.js";
 import { renderBookmarks } from "./bookmarks.js";
 import { renderHorizon } from "./horizon.js";
+import { installPaletteShortcut, invalidatePaletteIndex, closePalette } from "./palette.js";
 import { closeLens } from "./atlas.js";
 import { sidebarStats, dayDate } from "./stats.js";
 import { reconcile } from "./reconcile.js";
@@ -51,7 +52,7 @@ async function boot() {
   // The DB (via sync.php) is the single source of truth for journey data — the
   // store only mirrors it in memory for the session. Wire the write-through sink.
   store.setSink((slug, change) => sync.queueChange(slug, change));
-  store.onChange(debounce(() => { updateSidebar(); }, 120));
+  store.onChange(debounce(() => { updateSidebar(); invalidatePaletteIndex(); }, 120));
 
   sync.onSyncStatus(s => { updateSyncPill(s); setDrawerSync(syncLabel(s)); });
   sync.installExitFlush();
@@ -61,7 +62,7 @@ async function boot() {
   // from login). Ask to sign in again; queued changes stay in memory and are written
   // by startApp's load (which flushes first) right after the unlock.
   sync.onAuthExpired(() => {
-    closeAllModals(); closeLens(true); closeDrawer();
+    closePalette(); closeAllModals(); closeLens(true); closeDrawer();
     $("#app").hidden = true;
     lock.show("Your session expired — sign in again. Unsaved changes are kept and will be saved.");
   });
@@ -107,7 +108,13 @@ async function startApp() {
 
   // Register the router once — startApp() runs again after every lock→unlock, so
   // re-adding it each time would fire route() N times per navigation.
-  if (!routeWired) { window.addEventListener("hashchange", onHashChange); routeWired = true; wireLiveRefresh(); }
+  if (!routeWired) {
+    window.addEventListener("hashchange", onHashChange);
+    installPaletteShortcut({ onRepaint: repaintView, onOpenWeeklyReview: () => openWeeklyReview() });
+    routeWired = true;
+    wireLiveRefresh();
+  }
+  invalidatePaletteIndex();
   setupGoTop();
   route();
   updateSidebar();
