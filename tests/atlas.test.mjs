@@ -381,6 +381,24 @@ for (const r of reg.getRoadmaps()) {
   t.eq(col.closest(".plate").querySelector(".plate-bonus")?.textContent, "+1★",
     "Atlas: its week plate shows the completed bonus count");
   store.resetRoadmap("interp-go");
+
+  // secondary-only day in Atlas (interp-go d110)
+  const secDay = igo.daysById.get("d110");
+  render.renderRoadmap(igo, view, { animate: false });
+  const secCol0 = view.querySelector('[data-atlas-day="d110"]');
+  t.ok(secCol0.classList.contains("sec-only") && secCol0.querySelector(".aday-ring.sec"),
+    "Atlas: secondary-only day renders .sec-only and .aday-ring.sec");
+  click(secCol0.querySelector(".aday-head"));
+  t.ok($(".lens .lens-bar.sec") && /\d+\/\d+ sec/.test($(".lens .lens-sum").textContent),
+    "Atlas lens: secondary-only day uses muted .lens-bar.sec and 'sec' summary");
+  document.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape" }));
+  await wait(200);
+  for (const task of secDay.tasks) for (const leaf of (task.subs || [task])) store.setTask("interp-go", leaf.id, true);
+  render.renderRoadmap(igo, view, { animate: false });
+  const secCol1 = view.querySelector('[data-atlas-day="d110"]');
+  t.ok(secCol1.classList.contains("complete") && secCol1.querySelector(".aday-ring.sec").style.getPropertyValue("--p") === "100",
+    "Atlas: completing a secondary-only day marks it complete with a 100% sec ring");
+  store.resetRoadmap("interp-go");
 }
 ui.setSetting("timelineView", "cards");
 

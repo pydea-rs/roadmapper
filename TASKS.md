@@ -530,22 +530,22 @@ Give **secondary-only days** (such as `interp-go` `d110+`) a dedicated muted `se
 and ticket state instead of showing `0/0 actual`, while keeping all primary headline percentages
 and required totals untouched.
 
-- [ ] 🧠 Note on behavior change: previously secondary-only days rendered `0% actual` even when
+- [x] 🧠 Note on behavior change: previously secondary-only days rendered `0% actual` even when
   fully completed (deliberately excluded from primary progress). The new `sec` ring is purely a
   *day-level display* change — `stats.js` `overall.actual` / `overall.original` / `overall.ontime`
   remain 100% primary-only.
-- [ ] 🛠️ In `public/assets/js/stats.js`, compute a lightweight per-day `secondary` bucket
+- [x] 🛠️ In `public/assets/js/stats.js`, compute a lightweight per-day `secondary` bucket
   (`dayS` map, mirroring `dayB` for bonus) and expose `days[id].secondary = withPct(s)` (plus
   optional `weeks[id].secondary` for tooltip context).
-- [ ] 🛠️ Update day renderers consistently:
+- [x] 🛠️ Update day renderers consistently:
   - `render.js` (`dayCard()`): detect `secOnly = df.actual.total === 0 && bon.total === 0 && sec.total > 0`
     and draw a muted `sec` `progRing` (plus `isComplete` highlight when all secondary leaves are done).
   - `atlas.js` (`dayColumn()` + `drawDayLens()`): mirror `secOnly` ring/bar styling.
   - `horizon.js` (`ticket()`): show `d/t sec` count and subtle muted badge on secondary-only tickets.
   - `render.js` (`isDayComplete()`): celebrate when a secondary-only card finishes all its leaves.
-- [ ] 🛠️ Add a muted `.day-ring.sec` token rule in `public/assets/css/roadmap.css` and matching
+- [x] 🛠️ Add a muted `.day-ring.sec` token rule in `public/assets/css/roadmap.css` and matching
   styles in `atlas.css` / `horizon.css`.
-- [ ] ✅ Add checks in `tests/stats.test.mjs`, `tests/render.test.mjs`, `tests/atlas.test.mjs`,
+- [x] ✅ Add checks in `tests/stats.test.mjs`, `tests/render.test.mjs`, `tests/atlas.test.mjs`,
   and `tests/horizon.test.mjs` verifying secondary-only days flip visually complete while primary
   headline totals stay untouched.
 

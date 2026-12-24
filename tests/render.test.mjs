@@ -351,6 +351,30 @@ t.group("bonus tasks & bonus-only cards update day, week and general stats");
   render.renderToday(view);
 }
 
+t.group("secondary-only day card shows muted sec ring and completes without altering primary hero");
+{
+  const igo = reg.getRoadmap("interp-go");
+  const secDay = igo.daysById.get("d110");
+  t.ok(secDay && secDay.tasks.every(x => !x.optional && (igo.objById.get(x.obj) || {}).tier === "secondary"),
+    "interp-go d110 is a secondary-only day");
+  store.resetRoadmap("interp-go");
+  render.renderRoadmap(igo, view);
+  const heroBefore = view.querySelector(".hero-progress .dual.actual .lead").textContent;
+  const secCard = () => view.querySelector('.day[data-day="d110"]');
+  t.ok(secCard().classList.contains("sec-only"), "d110 carries .sec-only");
+  t.ok(secCard().querySelector(".day-ring.sec"), "d110 renders a muted .day-ring.sec");
+  t.eq(secCard().querySelector(".day-ring.sec i").textContent, "0%", "…starting at 0%");
+
+  for (const task of secDay.tasks) for (const leaf of (task.subs || [task])) store.setTask("interp-go", leaf.id, true);
+  render.renderRoadmap(igo, view);
+  t.eq(secCard().querySelector(".day-ring.sec i").textContent, "100%", "completing secondary tasks fills sec ring to 100%");
+  t.ok(secCard().classList.contains("complete"), "…and marks the secondary-only card complete");
+  t.eq(view.querySelector(".hero-progress .dual.actual .lead").textContent, heroBefore,
+    "primary hero actual remains completely untouched");
+  store.resetRoadmap("interp-go");
+  render.renderToday(view);
+}
+
 t.group("Today digest: a completed parent drops off the outstanding list");
 // "now" is frozen at 2026-12-04, so raylib d01.t1 (2026-12-03) is OVERDUE. A
 // parent holds no done-state of its own — completing every sub must make the

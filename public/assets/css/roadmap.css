@@ -316,15 +316,17 @@
   transition: --p var(--dur-slow) var(--ease); }
 .day-ring i { width: 30px; height: 30px; border-radius: 50%; background: var(--surface); display: grid;
   place-items: center; transition: color var(--dur-fast); font-size: var(--t-xs); }
-/* colour per meter — accent (actual), grey (original), gold (on-time), accent (bonus-only) */
+/* colour per meter — accent (actual), grey (original), gold (on-time), accent (bonus-only), muted (secondary-only) */
 .day-ring.actual { --ring: var(--accent); }
 .day-ring.bonus  { --ring: var(--accent); }
+.day-ring.sec    { --ring: var(--text-3); }
 .day-ring.orig   { --ring: var(--text-3); }
 .day-ring.ontime { --ring: var(--ontime); }
 /* minis ride alongside the headline actual ring */
 .day-ring.mini { width: 30px; height: 30px; font-size: 9px; }
 .day-ring.mini i { width: 22px; height: 22px; font-size: 9px; }
 .day-ring.full i { color: var(--ok); }
+.day-ring.sec.full i { color: var(--text-2); }
 .day-ring.orig.full i { color: var(--text-2); }
 .day-ring.ontime.full i { color: var(--ontime); }
 .day-ring.pulse { animation: ringPulse .6s var(--ease-spring); }

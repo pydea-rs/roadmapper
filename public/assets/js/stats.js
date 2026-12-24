@@ -102,8 +102,8 @@ export function computeAll(rm) {
 
   // Per-scope accumulators for actual (by current), original (by origin), and
   // on-time (by origin, only leaves finished on/before their original date).
-  const dayA = new Map(), dayO = new Map(), dayB = new Map();
-  const weekA = new Map(), weekO = new Map(), weekB = new Map();
+  const dayA = new Map(), dayO = new Map(), dayB = new Map(), dayS = new Map();
+  const weekA = new Map(), weekO = new Map(), weekB = new Map(), weekS = new Map();
   const monthA = new Map(), monthO = new Map(), monthB = new Map();
   const dayT = new Map(), weekT = new Map(), monthT = new Map();   // on-time done counts
   const objAcc = new Map();            // objId -> {req:{a,o}, bonus:{done,total,est}}
@@ -169,6 +169,10 @@ export function computeAll(rm) {
           if (onTime) oa.req.tDone++;
           oa.req.estTot += est; if (done) { oa.req.estDone += est; investedMins += est; }
           else remainingSecMins += est;
+          // mirror dayB/weekB so secondary-only day cards can render their own muted meter
+          const dS = get(dayS, cur); dS.total++; dS.estTotal += est;
+          const wS = get(weekS, curDay.week); wS.total++; wS.estTotal += est;
+          if (done) { dS.done++; dS.estDone += est; wS.done++; wS.estDone += est; }
           continue;
         }
 
@@ -228,18 +232,20 @@ export function computeAll(rm) {
     const a = dayA.get(day.id) || blank();
     const o = dayO.get(day.id) || blank();
     const b = dayB.get(day.id) || blank();
+    const s = dayS.get(day.id) || blank();
     days[day.id] = { actual: withPct(a), original: withPct(o),
       ontime: withPct({ done: dayT.get(day.id) || 0, total: o.total }),
-      bonus: withPct(b), off: day.off,
+      bonus: withPct(b), secondary: withPct(s), off: day.off,
       hasCurrent: a.total > 0, hasOrigin: o.total > 0 };
   }
   const weeks = {};
   for (const w of rm.weeks) {
     const o = weekO.get(w.id) || blank();
     const b = weekB.get(w.id) || blank();
+    const s = weekS.get(w.id) || blank();
     weeks[w.id] = { actual: withPct(weekA.get(w.id) || blank()), original: withPct(o),
       ontime: withPct({ done: weekT.get(w.id) || 0, total: o.total }),
-      bonus: withPct(b) };
+      bonus: withPct(b), secondary: withPct(s) };
   }
   const months = {};
   for (const m of rm.months) {

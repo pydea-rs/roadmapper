@@ -469,16 +469,26 @@ function ticket(mount, e, isPast) {
   const key = `${rm.slug}/${day.id}`;
   const bTotal = slot.bonus.length;
   const bDone = slot.bonus.filter(t => taskProgress(rm.slug, t).complete).length;
+  const secOnly = slot.required.length > 0 && bTotal === 0 &&
+    slot.required.every(t => (rm.objById.get(t.obj) || {}).tier === "secondary");
   const complete = e.tasks > 0 ? (e.tasksDone === e.tasks) : (bTotal > 0 && bDone === bTotal);
-  const node = el("div.hz-ticket" + (complete ? ".complete" : ""), { dataset: { ticket: key, lensOpen: "" }, style: accentVars(rm) });
+  const node = el("div.hz-ticket" + (complete ? ".complete" : "") + (secOnly ? ".sec-only" : ""),
+    { dataset: { ticket: key, lensOpen: "" }, style: accentVars(rm) });
   const open = focusTaskId => openDayLens(rm, slot, {
     anchorSel: `.hz [data-ticket="${key}"]`, focusTaskId, onChange: () => redraw(mount),
     openLabel: `Open in ${rm.title}`, onOpenDay: () => { location.hash = `#/${rm.slug}/${day.id}`; },
   });
+  const countText = e.tasks
+    ? (secOnly ? `${e.tasksDone}/${e.tasks} sec` : `${e.tasksDone}/${e.tasks}${bDone ? ` +${bDone}` : ""}`)
+    : `${bDone}/${bTotal} bonus`;
+  const ariaCount = e.tasks
+    ? `${e.tasksDone} of ${e.tasks} ${secOnly ? "secondary " : ""}tasks`
+    : `${bDone} of ${bTotal} bonus tasks`;
   const head = el("button.hz-thead", { type: "button", title: `${rm.title} — ${day.title}`,
-    "aria-label": `${rm.title}: ${day.title}. ${e.tasks ? `${e.tasksDone} of ${e.tasks} tasks` : `${bDone} of ${bTotal} bonus tasks`} done. Show the day` });
-  head.append(el("span.hz-tico", { text: rm.icon }), el("span.hz-ttitle", { text: day.title }),
-    el("span.hz-tcount", { text: e.tasks ? `${e.tasksDone}/${e.tasks}${bDone ? ` +${bDone}` : ""}` : `${bDone}/${bTotal} bonus` }));
+    "aria-label": `${rm.title}: ${day.title}. ${ariaCount} done. Show the day` });
+  head.append(el("span.hz-tico", { text: rm.icon }), el("span.hz-ttitle", { text: day.title }));
+  if (secOnly) head.append(el("span.hz-sec-badge", { text: "sec", title: "Secondary track only" }));
+  head.append(el("span.hz-tcount", { text: countText }));
   head.addEventListener("click", () => open(null));
   head.addEventListener("contextmenu", ev => openDayMenu(rm, day, ev, () => redraw(mount)));
   node.append(head);

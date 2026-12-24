@@ -128,14 +128,19 @@
   transition: border-color var(--dur-fast), box-shadow var(--dur-fast); }
 .hz-ticket.lens-anchor { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .hz-ticket.complete { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
+.hz-ticket.sec-only { background: var(--surface-2); border-style: dashed; border-color: var(--border-2); }
+.hz-ticket.sec-only.complete { border-color: var(--text-3); }
 .hz-thead { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 2px 5px; border-radius: 7px; text-align: left;
   transition: background var(--dur-fast); }
 .hz-thead:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .hz-tico { display: none; font-size: 14px; }
 .hz-ttitle { flex: 1; min-width: 0; font-size: var(--t-xs); font-weight: 700; color: var(--text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hz-sec-badge { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  padding: 1px 5px; border-radius: var(--r-pill); color: var(--text-3); border: 1px solid var(--border-2); flex: none; }
 .hz-tcount { font-size: 10px; font-weight: 700; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .hz-ticket.complete .hz-tcount { color: var(--ok); }
+.hz-ticket.sec-only.complete .hz-tcount { color: var(--text-2); }
 .hz-bricks { display: flex; flex-direction: column; gap: 4px; }
 
 .hz-free { display: flex; align-items: center; gap: var(--s2); min-height: 24px; padding: 0 var(--s3);

@@ -326,14 +326,16 @@ function drawDayLens(panel, rm, slot, o) {
   const bDone = slot.bonus.filter(t => taskProgress(slug, t).complete).length;
   const bEst = slot.bonus.reduce((n, t) => n + (t.est || 0), 0);
   const bDoneEst = slot.bonus.reduce((n, t) => n + (taskProgress(slug, t).complete ? (t.est || 0) : 0), 0);
-  const bar = el("div.lens-bar");
+  const secOnly = slot.required.length > 0 && bTotal === 0 &&
+    slot.required.every(t => (rm.objById.get(t.obj) || {}).tier === "secondary");
+  const bar = el("div.lens-bar" + (secOnly ? ".sec" : ""));
   const fillPct = slot.required.length
     ? (mins ? pct(done, mins) : pct(doneTasks, slot.required.length))
     : (bEst ? pct(bDoneEst, bEst) : (bTotal ? pct(bDone, bTotal) : 0));
   bar.append(el("i", { style: `width:${fillPct}%` }));
   sum.append(bar);
   const sumText = slot.required.length
-    ? `${doneTasks}/${slot.required.length} tasks · ${fmtMins(Math.max(0, mins - done))} left of ${fmtMins(mins)}` +
+    ? `${doneTasks}/${slot.required.length} ${secOnly ? "sec" : "tasks"} · ${fmtMins(Math.max(0, mins - done))} left of ${fmtMins(mins)}` +
       (bDone ? ` · +${bDone} bonus` : "")
     : `${bDone}/${bTotal} bonus · ${fmtMins(Math.max(0, bEst - bDoneEst))} left of ${fmtMins(bEst)}`;
   sum.append(el("span", { text: sumText }));
@@ -524,17 +526,25 @@ function dayColumn(rm, S, slot, ctx) {
   const { today, spot, hooks } = ctx;
   const slug = rm.slug;
   const { day, date } = slot;
-  const df = S.days[day.id] || { actual: { pct: 0, total: 0 }, bonus: { pct: 0, done: 0, total: 0, estTotal: 0 } };
+  const df = S.days[day.id] || { actual: { pct: 0, total: 0 },
+    bonus: { pct: 0, done: 0, total: 0, estTotal: 0 },
+    secondary: { pct: 0, done: 0, total: 0, estTotal: 0 } };
   const bon = df.bonus || { pct: 0, done: 0, total: 0, estTotal: 0 };
+  const sec = df.secondary || { pct: 0, done: 0, total: 0, estTotal: 0 };
   const bonusOnly = df.actual.total === 0 && bon.total > 0;
+  const secOnly = df.actual.total === 0 && bon.total === 0 && sec.total > 0;
   const isToday = date === today, isPast = date < today;
   const { mins } = slotMinutes(slug, slot);
-  const complete = bonusOnly ? (bon.done > 0 && bon.done >= bon.total) : (df.actual.total > 0 && df.actual.pct >= 100);
-  const ringPct = bonusOnly ? bon.pct : (df.actual.pct || 0);
+  const complete = bonusOnly
+    ? (bon.done > 0 && bon.done >= bon.total)
+    : secOnly
+      ? (sec.done > 0 && sec.done >= sec.total)
+      : (df.actual.total > 0 && df.actual.pct >= 100);
+  const ringPct = bonusOnly ? bon.pct : secOnly ? sec.pct : (df.actual.pct || 0);
   const d = parseDate(date);
 
   const col = el("div.aday" + (isToday ? ".today" : "") + (isPast ? ".past" : "") + (complete ? ".complete" : "") +
-    (date !== day.date ? ".moved" : ""), { dataset: { atlasDay: day.id } });
+    (date !== day.date ? ".moved" : "") + (secOnly ? ".sec-only" : ""), { dataset: { atlasDay: day.id } });
 
   const anchorSel = `.atlas [data-atlas-day="${day.id}"]`;
   const open = focusTaskId => openDayLens(rm, slot, {
@@ -547,7 +557,12 @@ function dayColumn(rm, S, slot, ctx) {
   const top = el("span.aday-top");
   top.append(el("span.aday-dow", { text: isToday ? "Today" : DOW[d.getDay()] }), el("span.aday-num", { text: String(d.getDate()) }));
   top.append(el("span.aday-load", { text: mins ? fmtMins(mins) : (bon.estTotal ? `+${fmtMins(bon.estTotal)}` : "0m") }));
-  top.append(el("span.aday-ring", { style: `--p:${ringPct}`, title: `${ringPct}% done` + (!bonusOnly && bon.done ? ` · +${bon.done} bonus` : "") }));
+  top.append(el("span.aday-ring" + (secOnly ? ".sec" : ""), {
+    style: `--p:${ringPct}`,
+    title: secOnly
+      ? `${ringPct}% sec done`
+      : `${ringPct}% done` + (!bonusOnly && bon.done ? ` · +${bon.done} bonus` : ""),
+  }));
   head.append(top);
   head.append(el("span.aday-title", { text: day.title }));
   head.addEventListener("click", () => open(null));

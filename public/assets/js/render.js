@@ -872,9 +872,10 @@ function paint(rm, mount, open, animateIn = false) {
 /* All PRIMARY, non-optional tasks whose CURRENT day is `hostId` are done. Skips
  * secondary-tier tasks so this matches the day ring / stats (which roll up primary
  * only) — otherwise the celebration and the "100%" ring could disagree.
- * For a bonus-only card (no primary required tasks), all bonus tasks done counts. */
+ * For a bonus-only card, all bonus tasks done counts; for a secondary-only card
+ * (no primary required and no bonus tasks), all secondary tasks done counts. */
 function isDayComplete(rm, hostId) {
-  let any = false, bonusAny = false, bonusAll = true;
+  let any = false, bonusAny = false, bonusAll = true, secAny = false, secAll = true;
   for (const d of rm.days) for (const t of d.tasks) {
     if (currentDay(rm, rm.slug, t) !== hostId) continue;
     if (t.optional) {
@@ -885,13 +886,21 @@ function isDayComplete(rm, hostId) {
       continue;
     }
     const obj = rm.objById.get(t.obj);
-    if (obj && obj.tier === "secondary") continue;
+    if (obj && obj.tier === "secondary") {
+      for (const leaf of (t.subs || [t])) {
+        secAny = true;
+        if (!store.isDone(rm.slug, leaf.id)) secAll = false;
+      }
+      continue;
+    }
     for (const leaf of (t.subs || [t])) {
       any = true;
       if (!store.isDone(rm.slug, leaf.id)) return false;
     }
   }
-  return any || (bonusAny && bonusAll);
+  if (any) return true;
+  if (bonusAny) return bonusAll;
+  return secAny && secAll;
 }
 
 /* A few confetti dots flung from (x,y); auto-removed. */
@@ -1499,15 +1508,21 @@ function dayCard(rm, S, day, open) {
   const isOpen = open.has(day.id);
   const df = S.days[day.id] || { actual: { pct: 0, done: 0, total: 0 },
     original: { pct: 0, done: 0, total: 0 }, ontime: { pct: 0, done: 0, total: 0 },
-    bonus: { pct: 0, done: 0, total: 0, estDone: 0, estTotal: 0 } };
+    bonus: { pct: 0, done: 0, total: 0, estDone: 0, estTotal: 0 },
+    secondary: { pct: 0, done: 0, total: 0, estDone: 0, estTotal: 0 } };
   const bon = df.bonus || { pct: 0, done: 0, total: 0, estDone: 0, estTotal: 0 };
+  const sec = df.secondary || { pct: 0, done: 0, total: 0, estDone: 0, estTotal: 0 };
   const bonusOnly = df.actual.total === 0 && bon.total > 0;
+  const secOnly = df.actual.total === 0 && bon.total === 0 && sec.total > 0;
 
   const isComplete = bonusOnly
     ? (bon.done > 0 && bon.done >= bon.total)
-    : (df.actual.total > 0 && df.actual.pct >= 100);
+    : secOnly
+      ? (sec.done > 0 && sec.done >= sec.total)
+      : (df.actual.total > 0 && df.actual.pct >= 100);
   const card = el("div.day" + (isToday ? ".today" : "") + (isPast ? ".past" : "") + (isOpen ? ".open" : "") +
-    (isComplete ? ".complete" : "") + (isMoved ? ".moved" : ""), { dataset: { day: day.id } });
+    (isComplete ? ".complete" : "") + (isMoved ? ".moved" : "") + (secOnly ? ".sec-only" : ""),
+    { dataset: { day: day.id } });
 
   // header
   const head = el("div.day-head", { role: "button", tabindex: "0", "aria-expanded": isOpen ? "true" : "false" });
@@ -1534,10 +1549,12 @@ function dayCard(rm, S, day, open) {
 
   // Three circular meters: Actual (headline), Original, and On-time. Original +
   // On-time appear once a day is reached or has any progress, so untouched future
-  // days stay clean. A bonus-only card shows its bonus completion ring directly.
+  // days stay clean. Bonus-only and secondary-only cards show their own ring directly.
   const figs = el("div.day-figs");
   if (bonusOnly) {
     figs.append(progRing(bon, { kind: "bonus", label: "bonus", big: true, full: isComplete }));
+  } else if (secOnly) {
+    figs.append(progRing(sec, { kind: "sec", label: "sec", big: true, full: isComplete }));
   } else {
     const on = df.ontime || { pct: 0, done: 0, total: 0 };
     figs.append(progRing(df.actual, { kind: "actual", label: "actual", big: true, full: isComplete }));

@@ -10,7 +10,7 @@
 // their OWN meters — bonus never enters `invested`/`remaining`/the primary
 // denominator, and undone bonus never inflates the required remaining/ETA.
 import { suite } from "./_harness.mjs";
-import { store, stats, util, loadFixture, doneOn } from "./_load.mjs";
+import { store, stats, util, registry, loadFixture, doneOn } from "./_load.mjs";
 
 const t = suite("stats");
 const rm = await loadFixture();
@@ -227,5 +227,36 @@ reset();
 const sb = stats.sidebarStats(rm);
 t.eq(sb.pct, 0, "sidebar pct = 0 when empty");
 t.ok(["on", "ahead", "behind"].includes(sb.track), "sidebar track is a known state");
+
+t.group("secondary day/week buckets leave primary headline totals untouched");
+reset();
+const secSlug = "sec-bucket-test";
+registry.registerRoadmap({
+  slug: secSlug, title: "Sec Bucket", kind: "main",
+  objectives: [
+    { id: "p", title: "Primary", tier: "primary" },
+    { id: "s", title: "Secondary", tier: "secondary" },
+  ],
+  days: [
+    { id: "d01", date: "2026-12-01", week: "w1", tasks: [{ id: "t1", obj: "p", est: 30, label: "req" }], soft: [] },
+    { id: "d02", date: "2026-12-02", week: "w1", tasks: [{ id: "t1", obj: "s", est: 45, label: "sec1" }], soft: [] },
+  ],
+});
+const secRm = registry.getRoadmap(secSlug);
+let ss = stats.computeAll(secRm);
+t.eq(ss.days["d02"].actual.total, 0, "secondary-only day keeps actual.total = 0");
+t.eq(ss.days["d02"].secondary.total, 1, "days[id].secondary tracks secondary leaf total");
+t.eq(ss.days["d02"].secondary.pct, 0, "secondary pct starts at 0%");
+t.eq(ss.weeks["w1"].secondary.total, 1, "weeks[id].secondary tracks weekly secondary total");
+store.setTask(secSlug, "d02.t1", true);
+ss = stats.computeAll(secRm);
+t.eq(ss.days["d02"].secondary.done, 1, "ticking secondary task increments days.secondary.done");
+t.eq(ss.days["d02"].secondary.pct, 100, "…and hits 100%");
+t.eq(ss.weeks["w1"].secondary.done, 1, "weeks.secondary.done follows");
+t.eq(ss.overall.actual.done, 0, "overall.actual remains primary-only (0 done)");
+t.eq(ss.overall.original.done, 0, "overall.original remains primary-only (0 done)");
+t.eq(ss.overall.ontime.done, 0, "overall.ontime remains primary-only (0 done)");
+t.eq(ss.invested, 45, "completed secondary required minutes still count in invested");
+store.resetRoadmap(secSlug);
 
 t.done();

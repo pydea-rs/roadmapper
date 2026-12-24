@@ -242,6 +242,30 @@ t.group("ticking from Horizon");
   hz.renderHorizon(view);
 }
 
+t.group("Horizon: secondary-only ticket displays sec badge and count");
+{
+  const igo = reg.getRoadmap("interp-go");
+  const secDay = igo.daysById.get("d110");
+  localStorage.setItem("roadmaps_horizon_hidden", JSON.stringify(["rust-fastapi", "bedrock", "raylib"]));
+  setToday(secDay.date);
+  hz.renderHorizon(view);
+  const sTicket = $(`.hz-ticket[data-ticket="interp-go/d110"]`);
+  t.ok(sTicket.classList.contains("sec-only"), "secondary-only Horizon ticket carries .sec-only");
+  t.eq(sTicket.querySelector(".hz-sec-badge")?.textContent, "sec", "renders muted sec badge");
+  t.ok(/0\/\d+ sec$/.test(sTicket.querySelector(".hz-tcount").textContent), "ticket count shows 0/N sec");
+  t.ok(/secondary tasks done/.test(sTicket.querySelector(".hz-thead").getAttribute("aria-label")),
+    "aria-label identifies secondary tasks");
+  for (const task of secDay.tasks) for (const leaf of (task.subs || [task])) store.setTask("interp-go", leaf.id, true);
+  hz.renderHorizon(view);
+  const sAfter = $(`.hz-ticket[data-ticket="interp-go/d110"]`);
+  t.ok(sAfter.classList.contains("complete") && new RegExp(`${secDay.tasks.length}/${secDay.tasks.length} sec$`).test(sAfter.querySelector(".hz-tcount").textContent),
+    "completing all secondary tasks marks the Horizon ticket complete");
+  localStorage.removeItem("roadmaps_horizon_hidden");
+  store.resetRoadmap("interp-go");
+  setToday(today);
+  hz.renderHorizon(view);
+}
+
 t.group("the lens from a ticket");
 {
   const ticket = $(`.hz-day[data-from="${today}"] .hz-ticket`);
