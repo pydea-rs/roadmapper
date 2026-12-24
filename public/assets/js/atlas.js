@@ -17,7 +17,7 @@ import { currentDay, carriedFrom, dayDate, taskProgress } from "./stats.js";
 import { makeDraggable, installDayDrop, openMovePicker } from "./moves.js";
 import { openDayMenu } from "./daymenu.js";
 import { checkIcon, getSettings } from "./ui.js";
-import { el, fmtMins, todayStr, fmtDateHuman, relDay, addDays, monthLabel, parseDate, DOW, MONTHS } from "./util.js";
+import { el, fmtMins, todayStr, fmtDateHuman, relDay, addDays, monthLabel, parseDate, pct, DOW, MONTHS } from "./util.js";
 
 /* ================================================================== *
  *  Model
@@ -328,8 +328,8 @@ function drawDayLens(panel, rm, slot, o) {
   const bDoneEst = slot.bonus.reduce((n, t) => n + (taskProgress(slug, t).complete ? (t.est || 0) : 0), 0);
   const bar = el("div.lens-bar");
   const fillPct = slot.required.length
-    ? (mins ? Math.round(done / mins * 100) : 0)
-    : (bEst ? Math.round(bDoneEst / bEst * 100) : (bTotal ? Math.round(bDone / bTotal * 100) : 0));
+    ? (mins ? pct(done, mins) : pct(doneTasks, slot.required.length))
+    : (bEst ? pct(bDoneEst, bEst) : (bTotal ? pct(bDone, bTotal) : 0));
   bar.append(el("i", { style: `width:${fillPct}%` }));
   sum.append(bar);
   const sumText = slot.required.length

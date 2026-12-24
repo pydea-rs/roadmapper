@@ -8,10 +8,10 @@
 // over calendar days — Planned (the schedule), Actual (done), On-time (done as
 // planned) — plus a spread of behavioural stats, each with its own chart.
 
-import { getRoadmaps, getRoadmap } from "./registry.js";
+import { getRoadmaps, getMainRoadmaps, getSideRoadmaps, getRoadmap } from "./registry.js";
 import * as store from "./store.js";
 import { localDate } from "./activity.js";
-import { computeAll, dayDate, currentDay, PACE_TOLERANCE_PTS } from "./stats.js";
+import { computeAll, dayDate, currentDay, planEndDate, PACE_TOLERANCE_PTS } from "./stats.js";
 import { lineChart, barChart, donut, hbars } from "./charts.js";
 import {
   el, todayStr, parseDate, addDays, daysBetween, fmtDate, fmtMins,
@@ -19,13 +19,17 @@ import {
 } from "./util.js";
 
 const ALL = "__all__";
+const MAIN = "__main__";
 const SCOPE_KEY = "roadmaps_insights_scope";
+const FORECAST_WINDOW_DAYS = 28;
 
 /* ------------------------------------------------------------------ *
  *  Derivations
  * ------------------------------------------------------------------ */
 function scopeRoadmaps(scope) {
-  return scope === ALL ? getRoadmaps() : [getRoadmap(scope)].filter(Boolean);
+  if (scope === ALL) return getRoadmaps();
+  if (scope === MAIN) return getMainRoadmaps();
+  return [getRoadmap(scope)].filter(Boolean);
 }
 
 /** Every leaf in scope, with journey state resolved. `optional` is carried so the
@@ -149,16 +153,23 @@ export function summarize(leaves, today) {
   let done = 0, ontime = 0, lateDone = 0, overdue = 0, pending = 0, invested = 0;
   for (const l of rl) {
     if (l.done) {
-      done++; invested += l.est;
+      done++;
       if (l.doneDate && l.doneDate <= l.origDate) ontime++; else lateDone++;
     } else if ((l.curDate || l.origDate) < today) overdue++;    // due where it sits now
     else pending++;
   }
+  // Invested required time includes BOTH primary and secondary required work
+  // (matching stats.computeAll().invested and activity.js reqMins); bonus stays
+  // on its own bonusInvested meter.
+  for (const l of leaves) {
+    if (!l.optional && l.done) invested += l.est;
+  }
   // Overdue TASKS, counted the way the Today digest counts them: parent tasks (not
   // their sub-task leaves), non-optional incl. secondary work, by their current day.
+  // Keyed by slug:taskId so matching ids across roadmaps (e.g. d01.t1) never collide.
   const overdueTaskIds = new Set();
   for (const l of leaves)
-    if (!l.optional && !l.done && (l.curDate || l.origDate) < today) overdueTaskIds.add(l.task || l.id);
+    if (!l.optional && !l.done && (l.curDate || l.origDate) < today) overdueTaskIds.add(`${l.slug || ""}:${l.task || l.id}`);
   let bonusDone = 0, bonusTotal = 0, bonusInvested = 0;
   for (const l of leaves) if (l.optional) {
     bonusTotal++;
@@ -171,6 +182,84 @@ export function summarize(leaves, today) {
     // keeping the KPI/donut/readout in step with the count-based rings elsewhere.
     pct: pct(done, total),
     puncRate: pct(ontime, done),
+  };
+}
+
+/** Latest effective dayDate() across every roadmap in `scope`. */
+function scopePlanEnd(scope) {
+  let end = null;
+  for (const rm of scopeRoadmaps(scope)) {
+    const e = planEndDate(rm, rm.slug);
+    if (e && (!end || e > end)) end = e;
+  }
+  return end;
+}
+
+/** Rolling-pace finish-date drift forecast over the last 28 calendar days ending
+ *  `today` ([today-27, today]), counting required primary leaves/minutes only.
+ *  Positive `driftDays` = later than `planEnd`; negative = earlier; 0 = on plan.
+ *  Never returns Infinity or a bogus finish date when recent effort is zero. */
+export function slippageForecast(leaves, today, planEnd = null) {
+  const rl = required(leaves);
+  if (!rl.length) return null;
+
+  const windowStart = addDays(today, -(FORECAST_WINDOW_DAYS - 1));
+  let remainingMins = 0, remainingLeaves = 0;
+  let recentMins = 0, recentLeaves = 0;
+  const activeDates = new Set();
+
+  for (const l of rl) {
+    if (!l.done) {
+      remainingMins += l.est || 0;
+      remainingLeaves++;
+    } else if (l.doneDate && l.doneDate >= windowStart && l.doneDate <= today) {
+      recentMins += l.est || 0;
+      recentLeaves++;
+      activeDates.add(l.doneDate);
+    }
+  }
+
+  const avgMinsPerDay = recentMins / FORECAST_WINDOW_DAYS;
+  const activeDays = activeDates.size;
+
+  if (remainingLeaves === 0) {
+    return {
+      status: "done", planEnd: planEnd || null, finish: null, driftDays: 0, daysLeft: 0,
+      remainingMins: 0, remainingLeaves: 0, recentMins, recentLeaves, activeDays,
+      avgMinsPerDay, windowStart, windowEnd: today, windowDays: FORECAST_WINDOW_DAYS,
+      pastPlanEnd: false,
+    };
+  }
+
+  const pastPlanEnd = !!(planEnd && planEnd < today);
+  let daysLeft = null;
+  if (remainingMins > 0 && recentMins > 0) {
+    daysLeft = Math.ceil(remainingMins / avgMinsPerDay);
+  } else if (remainingMins === 0 && recentLeaves > 0) {
+    daysLeft = Math.ceil(remainingLeaves / (recentLeaves / FORECAST_WINDOW_DAYS));
+  }
+
+  if (daysLeft === null) {
+    return {
+      status: "insufficient", planEnd: planEnd || null, finish: null, driftDays: null, daysLeft: null,
+      remainingMins, remainingLeaves, recentMins, recentLeaves, activeDays,
+      avgMinsPerDay, windowStart, windowEnd: today, windowDays: FORECAST_WINDOW_DAYS,
+      pastPlanEnd,
+    };
+  }
+
+  const finish = addDays(today, daysLeft);
+  const driftDays = planEnd ? daysBetween(planEnd, finish) : null;
+  const status = driftDays === null ? "ok"
+    : driftDays > 0 ? "late"
+    : driftDays < 0 ? "early"
+    : "on";
+
+  return {
+    status, planEnd: planEnd || null, finish, driftDays, daysLeft,
+    remainingMins, remainingLeaves, recentMins, recentLeaves, activeDays,
+    avgMinsPerDay, windowStart, windowEnd: today, windowDays: FORECAST_WINDOW_DAYS,
+    pastPlanEnd,
   };
 }
 
@@ -195,7 +284,7 @@ function movesStat(scope) {
   let moved = 0, fwd = 0, back = 0;
   for (const rm of scopeRoadmaps(scope)) for (const d of rm.days) for (const t of d.tasks) {
     if (t.optional) continue;
-    const dest = store.getMove(rm.slug, t.id); if (!dest) continue;
+    const dest = store.getMove(rm.slug, t.id); if (!dest || dest === d.id) continue;
     const dd = rm.daysById.get(dest); if (!dd) continue;
     moved++; if (dd.date > d.date) fwd++; else if (dd.date < d.date) back++;
   }
@@ -226,33 +315,63 @@ export function renderInsights(mount) {
   hero.append(top);
   view.append(hero);
 
-  // toolbar: roadmap selector (Total + each)
+  // toolbar: roadmap selector (Total + Main + each) & aggregate mode toggle
   const roadmaps = getRoadmaps();
+  const hasSide = getSideRoadmaps().length > 0;
   let scope = localStorage.getItem(SCOPE_KEY) || ALL;
-  if (scope !== ALL && !getRoadmap(scope)) scope = ALL;
+  if (scope !== ALL && scope !== MAIN && !getRoadmap(scope)) scope = ALL;
+  if (scope === MAIN && !hasSide) scope = ALL;
 
   const toolbar = el("div.ins-toolbar");
   toolbar.append(el("label.ins-tb-label", { for: "ins-scope", text: "Roadmap" }));
   const sel = el("select.ins-select#ins-scope", { "aria-label": "Choose roadmap" });
-  const totalOpt = el("option", { value: ALL, text: "★ Total · all roadmaps" });
-  sel.append(totalOpt);
+  sel.append(el("option", { value: ALL, text: "★ Total · all roadmaps" }));
+  if (hasSide) sel.append(el("option", { value: MAIN, text: "⚡ Main · core roadmaps" }));
   for (const rm of roadmaps) sel.append(el("option", { value: rm.slug, text: `${rm.icon} ${rm.title}` }));
   sel.value = scope;
   toolbar.append(sel);
+
+  let modeSeg = null;
+  const syncModeSeg = sc => {
+    if (!modeSeg) return;
+    for (const b of modeSeg.children) b.classList.toggle("on", b.dataset.scope === sc);
+    for (const b of modeSeg.children) b.setAttribute("aria-pressed", b.dataset.scope === sc ? "true" : "false");
+  };
+  if (hasSide) {
+    modeSeg = el("div.seg.ins-mode", { role: "group", "aria-label": "Aggregate scope" });
+    for (const [val, label, title] of [
+      [ALL, "All roadmaps", "Every roadmap (main + side)"],
+      [MAIN, "Main only", "Core roadmaps only (" + getMainRoadmaps().map(r => r.title).join(" + ") + ")"],
+    ]) {
+      const b = el("button.seg-btn" + (scope === val ? ".on" : ""), {
+        type: "button", text: label, title, dataset: { scope: val },
+        "aria-pressed": scope === val ? "true" : "false",
+      });
+      b.onclick = () => {
+        if (scope === val) return;
+        scope = val; sel.value = val; localStorage.setItem(SCOPE_KEY, scope);
+        syncModeSeg(scope); paint(scope);
+      };
+      modeSeg.append(b);
+    }
+    toolbar.append(modeSeg);
+  }
   view.append(toolbar);
 
   const body = el("div.ins-body");
   view.append(body);
   mount.append(view);
 
+  const isAgg = sc => sc === ALL || sc === MAIN;
   const paint = sc => {
     // A single roadmap lends its identity colour to the charts (the Actual line,
-    // KPI accents, bars); Total falls back to the global accent.
-    const rm = sc === ALL ? null : getRoadmap(sc);
+    // KPI accents, bars); aggregate scopes (Total / Main) use the global accent.
+    const rm = isAgg(sc) ? null : getRoadmap(sc);
     if (rm && rm.accent) {
       body.style.setProperty("--accent", rm.accent);
       body.style.setProperty("--accent-soft", `color-mix(in srgb, ${rm.accent} 15%, transparent)`);
     } else { body.style.removeProperty("--accent"); body.style.removeProperty("--accent-soft"); }
+    syncModeSeg(sc);
     body.innerHTML = ""; body.append(...buildBody(sc));
   };
   sel.addEventListener("change", () => {
@@ -283,13 +402,17 @@ function buildBody(scope) {
   const streak = bestStreak(scope);
 
   // ---- pace readout (are you ahead of / behind the plan today?) ----
-  const paceDelta = Math.round(bu.actualNow - bu.plannedNow);
-  const paceCls = paceDelta > PACE_TOLERANCE_PTS ? "ahead" : paceDelta < -PACE_TOLERANCE_PTS ? "behind" : "on";
+  // Compare the unrounded delta to PACE_TOLERANCE_PTS so this matches stats.js's
+  // project().track exactly even right around the ±5 pt boundary.
+  const rawDelta = bu.actualNow - bu.plannedNow;
+  const paceDelta = Math.round(rawDelta);
+  const paceCls = rawDelta > PACE_TOLERANCE_PTS ? "ahead" : rawDelta < -PACE_TOLERANCE_PTS ? "behind" : "on";
   const paceWord = paceCls === "ahead" ? "ahead of" : paceCls === "behind" ? "behind" : "on";
+  const scopeTag = scope === MAIN ? `Main roadmaps · ` : scope === ALL ? `All roadmaps · ` : "";
   const readout = el("div.ins-readout." + paceCls);
   readout.append(el("span.ir-dot"));
   readout.append(el("span", { html:
-    `<b>${sum.pct}%</b> complete — you're <b>${paceWord} schedule</b>`
+    `${scopeTag}<b>${sum.pct}%</b> complete — you're <b>${paceWord} schedule</b>`
     + (paceCls !== "on" ? ` by ${Math.abs(paceDelta)} pt${Math.abs(paceDelta) === 1 ? "" : "s"}` : "")
     + `. <b>${sum.puncRate}%</b> of completed work was done on time`
     + (sum.overdueTasks ? `, and <b class="warn-ink">${sum.overdueTasks}</b> ${sum.overdueTasks === 1 ? "task is" : "tasks are"} overdue.` : ".") }));
@@ -313,6 +436,10 @@ function buildBody(scope) {
       sum.bonusInvested ? `+${fmtMins(sum.bonusInvested)}` : "optional"));
   }
   out.push(strip);
+
+  // ---- rolling-pace finish-date drift forecast ----
+  const fc = slippageForecast(leaves, today, scopePlanEnd(scope));
+  if (fc) out.push(forecastCard(fc, scope));
 
   // ---- highlights pills ----
   const hi = highlights(effort);
@@ -363,9 +490,11 @@ function buildBody(scope) {
     categoryChart(rl)));
 
   // objectives / per-roadmap progress
-  grid.append(card(scope === ALL ? "Progress by roadmap" : "Progress by objective",
-    scope === ALL ? "Actual completion of each roadmap." : "Actual completion of each objective in this roadmap.",
-    scope === ALL ? roadmapBars() : objectiveBars(scope)));
+  const isAggScope = scope === ALL || scope === MAIN;
+  grid.append(card(
+    scope === MAIN ? "Progress by main roadmap" : scope === ALL ? "Progress by roadmap" : "Progress by objective",
+    isAggScope ? "Actual completion of each roadmap (on-time = share of full plan)." : "Actual completion of each objective in this roadmap (on-time = share of full plan).",
+    isAggScope ? roadmapBars(scope) : objectiveBars(scope)));
 
   out.push(grid);
 
@@ -404,6 +533,62 @@ function kpi(k, v, sub, tone) {
 function momentumSub(delta) {
   if (!delta) return "same as last week";
   return `${delta > 0 ? "▲" : "▼"} ${fmtMins(Math.abs(delta))} vs last week`;
+}
+function fmtDrift(days) {
+  const abs = Math.abs(days);
+  if (abs === 0) return "On plan";
+  const sign = days > 0 ? "+" : "−";
+  const base = `${sign}${abs} day${abs === 1 ? "" : "s"} ${days > 0 ? "late" : "early"}`;
+  if (abs >= 14) {
+    const wks = Math.round(abs / 7);
+    return `${base} (~${wks} wk${wks === 1 ? "" : "s"})`;
+  }
+  return base;
+}
+function forecastCard(fc, scope) {
+  const scopeLabel = scope === MAIN ? "Main roadmaps" : scope === ALL ? "All roadmaps" : (getRoadmap(scope)?.title || scope);
+  const cls = fc.status === "late" && fc.pastPlanEnd ? "overdue" : fc.status;
+  const wrap = el("div.ins-forecast." + cls, {
+    title: `${scopeLabel}: rolling pace over ${fc.windowStart} to ${fc.windowEnd} (${fc.windowDays} days, required primary work only).`,
+  });
+
+  const lead = el("div.if-main");
+  lead.append(el("div.if-k", { text: "Forecasted finish · 28-day rolling pace" }));
+  if (fc.status === "done") {
+    lead.append(el("div.if-v", { text: "All complete" }));
+  } else if (fc.status === "insufficient") {
+    lead.append(el("div.if-v.muted", { text: "Need more recent data" }));
+  } else {
+    lead.append(el("div.if-v", { text: `${fmtDateHuman(fc.finish)}, ${fc.finish.slice(0, 4)}` }));
+  }
+  wrap.append(lead);
+
+  const meta = el("div.if-meta");
+  if (fc.planEnd) {
+    meta.append(el("span.if-item", {
+      html: `Plan end: <b>${fmtDateHuman(fc.planEnd)}, ${fc.planEnd.slice(0, 4)}</b>` + (fc.pastPlanEnd ? ` <span class="warn-ink">(passed)</span>` : ""),
+    }));
+  }
+  if (fc.status === "done") {
+    meta.append(el("span.if-badge.done", { text: "Complete" }));
+  } else if (fc.status === "insufficient") {
+    meta.append(el("span.if-item", {
+      html: `Remaining: <b>${fc.remainingMins > 0 ? fmtMins(fc.remainingMins) : `${fc.remainingLeaves} task${fc.remainingLeaves === 1 ? "" : "s"}`}</b>`,
+    }));
+    meta.append(el("span.if-badge.insufficient", { text: "No recent effort" }));
+  } else {
+    if (fc.driftDays !== null) {
+      meta.append(el("span.if-badge." + cls, { text: fmtDrift(fc.driftDays) }));
+    }
+    const paceLabel = fc.remainingMins > 0
+      ? `${fmtMins(Math.round(fc.avgMinsPerDay))}/day`
+      : `${(fc.recentLeaves / fc.windowDays).toFixed(2)} tasks/day`;
+    meta.append(el("span.if-item", {
+      html: `Pace: <b>${paceLabel}</b> (${fc.activeDays} active day${fc.activeDays === 1 ? "" : "s"})`,
+    }));
+  }
+  wrap.append(meta);
+  return wrap;
 }
 function pill(ico, strong, label) {
   const p = el("div.ins-pill");
@@ -561,19 +746,19 @@ function objectiveBars(scope) {
     .map(o => ({
       label: o.title, value: o.actual.pct,
       color: (rm.objById.get(o.id) && rm.objById.get(o.id).color) || (o.tier === "secondary" ? "var(--text-3)" : "var(--accent)"),
-      sub: `${o.actual.done}/${o.actual.total}${o.bonus && o.bonus.done ? ` (+${o.bonus.done} bonus)` : ""} · ${o.ontime.pct}% on time`,
+      sub: `${o.actual.done}/${o.actual.total}${o.bonus && o.bonus.done ? ` (+${o.bonus.done} bonus)` : ""} · ${o.ontime.pct}% of plan on time`,
     }));
   return rows.length ? hbars(rows) : emptyChart("No objectives with tasks.");
 }
 
-function roadmapBars() {
+function roadmapBars(scope = ALL) {
   const rows = [];
-  for (const rm of getRoadmaps()) {
+  for (const rm of scopeRoadmaps(scope)) {
     let s; try { s = computeAll(rm); } catch { continue; }
     rows.push({
       label: `${rm.icon} ${rm.title}`, value: s.overall.actual.pct,
       color: rm.accent || "var(--accent)",
-      sub: `${s.overall.actual.done}/${s.overall.actual.total}${s.overall.bonus.done ? ` (+${s.overall.bonus.done} bonus)` : ""} · ${s.overall.ontime.pct}% on time`,
+      sub: `${s.overall.actual.done}/${s.overall.actual.total}${s.overall.bonus.done ? ` (+${s.overall.bonus.done} bonus)` : ""} · ${s.overall.ontime.pct}% of plan on time`,
     });
   }
   return rows.length ? hbars(rows) : emptyChart("No roadmaps.");

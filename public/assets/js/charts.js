@@ -8,7 +8,7 @@
 // Every chart returns a DOM node ready to append. Charts scale to their container
 // via a fixed viewBox + width:100%; the caller owns height through CSS/aspect.
 
-import { el } from "./util.js";
+import { el, pct } from "./util.js";
 
 const NS = "http://www.w3.org/2000/svg";
 
@@ -260,7 +260,7 @@ export function donut(opts) {
       }
       const seg = s("path", { d, class: "donut-seg" });
       seg.style.fill = sl.color;
-      title(seg, `${sl.label}: ${sl.value} (${Math.round(frac * 100)}%)`);
+      title(seg, `${sl.label}: ${sl.value} (${pct(sl.value, total)}%)`);
       svg.append(seg);
       a0 = a1;
     }
@@ -274,7 +274,7 @@ export function donut(opts) {
     const row = el("div.dl-row");
     const sw = el("i.dl-sw"); sw.style.background = sl.color;
     row.append(sw, el("span.dl-name", { text: sl.label }),
-      el("span.dl-val", { text: String(sl.value) + (total ? ` · ${Math.round((sl.value / total) * 100)}%` : "") }));
+      el("span.dl-val", { text: String(sl.value) + (total ? ` · ${pct(sl.value, total)}%` : "") }));
     legend.append(row);
   }
   const out = el("div.chart-donut");

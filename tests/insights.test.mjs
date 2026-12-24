@@ -203,4 +203,198 @@ t.group("bonus tasks update Insights bonus KPI and summarize without changing re
   store.resetAll();
 }
 
+t.group("summarize: secondary required time enters invested (matches stats.js); overdueTasks never collides across roadmaps");
+{
+  const secLeaf = rm.leaves.find(l => !l.optional && (rm.objById.get(l.obj) || {}).tier === "secondary");
+  t.ok(!!secLeaf, "interp-go has a secondary required leaf");
+  doneOnDate(rm.slug, secLeaf.id, TODAY);
+  const sGo = statsMod.computeAll(rm);
+  const sumGo = insights.summarize(insights.collectLeaves(rm.slug), TODAY);
+  t.eq(sumGo.invested, sGo.invested, "Insights invested matches stats.js invested (includes secondary required work)");
+  t.eq(sumGo.done, 0, "secondary required work still stays off primary headline done count");
+  store.resetAll();
+
+  // Register a tiny side roadmap sharing the exact same day/task ID (d01.t1) as interp-go & rust-fastapi
+  reg.registerRoadmap({
+    slug: "side-test", title: "Side Test", icon: "🧱", kind: "side",
+    objectives: [{ id: "s", title: "Side Obj", tier: "primary" }],
+    days: [
+      { id: "d01", date: "2026-12-01", tasks: [{ id: "t1", obj: "s", est: 20, label: "side past" }], soft: [] },
+      { id: "d02", date: "2026-12-10", tasks: [{ id: "t1", obj: "s", est: 25, label: "side future" }], soft: [] },
+    ],
+  });
+  const rustRm = reg.getRoadmap("rust-fastapi");
+  const allLs = insights.collectLeaves("__all__");
+  const mainLs = insights.collectLeaves("__main__");
+  const sumAll = insights.summarize(allLs, TODAY);
+  const sumMain = insights.summarize(mainLs, TODAY);
+  const expectedAllOverdue = new Set();
+  for (const l of allLs) if (!l.optional && !l.done && (l.curDate || l.origDate) < TODAY) expectedAllOverdue.add(`${l.slug}:${l.task || l.id}`);
+  t.eq(sumAll.overdueTasks, expectedAllOverdue.size, "overdueTasks counts matching d01.t1 IDs separately across roadmaps");
+  t.eq(sumAll.total, sumMain.total + 2, "Total includes side roadmap's 2 leaves; Main excludes them");
+  t.eq(sumMain.total, rm.leaves.filter(l => !l.optional && (rm.objById.get(l.obj) || {}).tier !== "secondary").length
+    + rustRm.leaves.filter(l => !l.optional && (rustRm.objById.get(l.obj) || {}).tier !== "secondary").length,
+    "Main scope sums only rust-fastapi + interp-go primary required leaves");
+
+  // UI: Main option & segmented [All roadmaps | Main only] toggle appear when a side roadmap exists
+  localStorage.setItem("roadmaps_insights_scope", "__all__");
+  insights.renderInsights(view);
+  const sel2 = view.querySelector("select.ins-select");
+  const optVals = [...sel2.querySelectorAll("option")].map(o => o.value);
+  t.ok(optVals[0] === "__all__" && optVals[1] === "__main__", "selector lists Total first, Main second");
+  const modeBtns = [...view.querySelectorAll(".seg.ins-mode .seg-btn")];
+  t.eq(modeBtns.length, 2, "toolbar renders [All roadmaps | Main only] mode toggle");
+  t.ok(modeBtns[0].classList.contains("on") && !modeBtns[1].classList.contains("on"), "All roadmaps active initially");
+  modeBtns[1].click();
+  t.eq(localStorage.getItem("roadmaps_insights_scope"), "__main__", "clicking Main only persists __main__ scope");
+  t.eq(sel2.value, "__main__", "selector stays synced with mode toggle");
+  t.ok(view.querySelector(".ins-readout").textContent.includes("Main roadmaps"), "pace readout labels Main mode");
+  const barNames = [...view.querySelectorAll(".hbars .hbar-name")].map(n => n.textContent);
+  t.eq(barNames.length, 2, "Main mode hbars show only the 2 main roadmaps");
+  t.ok(!barNames.some(n => n.includes("Side Test")), "Side Test is excluded from Main mode hbars");
+
+  // Tick a side task and confirm Main stats ignore it while All reflects it
+  doneOnDate("side-test", "d01.t1", "2026-12-01");
+  const mainAfterSide = insights.summarize(insights.collectLeaves("__main__"), TODAY);
+  const allAfterSide = insights.summarize(insights.collectLeaves("__all__"), TODAY);
+  t.eq(mainAfterSide.done, 0, "Main done ignores side-track ticks");
+  t.eq(mainAfterSide.invested, 0, "Main invested ignores side-track minutes");
+  t.eq(allAfterSide.done, 1, "All done includes side-track ticks");
+  t.eq(allAfterSide.invested, 20, "All invested includes side-track minutes");
+  t.eq(mainAfterSide.puncRate, 0, "Main on-time rate ignores side-track completions");
+  t.eq(allAfterSide.puncRate, 100, "All on-time rate includes side-track on-time completion");
+
+  store.resetAll();
+}
+
+t.group("pace readout uses unrounded ±5 pt tolerance (matches stats.js)");
+{
+  // 100 leaves scheduled on TODAY; 55 done vs 50 done → exact delta check (5.4 > 5 => ahead)
+  reg.registerRoadmap({
+    slug: "pace-edge", title: "Pace Edge", kind: "main",
+    objectives: [{ id: "p", title: "P", tier: "primary" }],
+    days: [
+      { id: "d01", date: "2026-12-07", tasks: Array.from({ length: 100 }, (_, i) => ({ id: `t${i + 1}`, obj: "p", est: 10, label: `t${i + 1}` })), soft: [] },
+      { id: "d02", date: "2026-12-20", tasks: Array.from({ length: 85 }, (_, i) => ({ id: `t${i + 1}`, obj: "p", est: 10, label: `u${i + 1}` })), soft: [] },
+    ],
+  });
+  // plannedNow = 100/185 = 54.054%; tick 110/185 = 59.459% → rawDelta = +5.405 (> 5), Math.round = 5 (would wrongly read "on")
+  for (let i = 1; i <= 100; i++) doneOnDate("pace-edge", `d01.t${i}`, "2026-12-07");
+  for (let i = 1; i <= 10; i++) doneOnDate("pace-edge", `d02.t${i}`, "2026-12-07");
+  const sEdge = statsMod.computeAll(reg.getRoadmap("pace-edge"));
+  localStorage.setItem("roadmaps_insights_scope", "pace-edge");
+  insights.renderInsights(view);
+  t.eq(sEdge.projection.track, "ahead", "stats.js classifies +5.41 pt as ahead");
+  t.ok(view.querySelector(".ins-readout").classList.contains("ahead"),
+    "Insights pace readout also classifies +5.41 pt as ahead (no rounding discrepancy)");
+  store.resetAll();
+}
+
+t.group("slippageForecast: rolling 28-day pace, drift signs, and edge cases");
+{
+  const day = (est, done, doneDate, extra = {}) => ({
+    optional: false, secondary: false, origDate: "2026-12-10", est, done, doneDate, ...extra,
+  });
+
+  // 280m completed inside [today-27, today] = 10m/day exactly
+  const onPlan = [
+    day(140, true, util.addDays(TODAY, -27)),   // inclusive window start
+    day(140, true, TODAY),                      // inclusive window end
+    day(100, false, null),                      // 100 / 10 = 10 days left → 2026-12-17
+  ];
+  const fcOn = insights.slippageForecast(onPlan, TODAY, "2026-12-17");
+  t.eq(fcOn.status, "on", "exact match with planEnd → status 'on'");
+  t.eq(fcOn.finish, "2026-12-17", "100m at 10m/day finishes in 10 days");
+  t.eq(fcOn.driftDays, 0, "driftDays is 0 when finish === planEnd");
+  t.eq(fcOn.activeDays, 2, "counts 2 distinct active days in window");
+  t.eq(fcOn.avgMinsPerDay, 10, "avgMinsPerDay = 280 / 28 = 10");
+
+  // Early: planEnd 5 days after forecasted finish
+  const fcEarly = insights.slippageForecast(onPlan, TODAY, "2026-12-22");
+  t.eq(fcEarly.status, "early", "finish before planEnd → status 'early'");
+  t.eq(fcEarly.driftDays, -5, "negative driftDays (-5)");
+
+  // Late: planEnd 4 days before forecasted finish
+  const fcLate = insights.slippageForecast(onPlan, TODAY, "2026-12-13");
+  t.eq(fcLate.status, "late", "finish after planEnd → status 'late'");
+  t.eq(fcLate.driftDays, 4, "positive driftDays (+4)");
+  t.eq(fcLate.pastPlanEnd, false, "future planEnd is not marked pastPlanEnd");
+
+  // Plan end already in the past with remaining work
+  const fcPast = insights.slippageForecast(onPlan, TODAY, "2026-12-01");
+  t.eq(fcPast.status, "late", "past planEnd with remaining work → 'late'");
+  t.eq(fcPast.pastPlanEnd, true, "pastPlanEnd flagged true");
+  t.eq(fcPast.driftDays, 16, "driftDays measured from past planEnd to finish (16d)");
+
+  // Empty window: work done 29 days ago + stampless done + bonus/secondary inside window
+  const emptyWin = [
+    day(140, true, util.addDays(TODAY, -28)),                  // just outside 28-day window
+    day(60, true, null),                                        // stampless completion
+    day(90, true, TODAY, { optional: true }),                   // bonus excluded
+    day(90, true, TODAY, { secondary: true }),                  // secondary excluded
+    day(100, false, null),
+  ];
+  const fcIns = insights.slippageForecast(emptyWin, TODAY, "2026-12-20");
+  t.eq(fcIns.status, "insufficient", "zero in-window primary mins → 'insufficient'");
+  t.eq(fcIns.finish, null, "no bogus finish date");
+  t.eq(fcIns.driftDays, null, "no bogus driftDays");
+  t.eq(fcIns.recentMins, 0, "excludes out-of-window, stampless, bonus, and secondary mins");
+  t.eq(fcIns.remainingMins, 100, "remaining counts only undone primary required work");
+
+  // All complete
+  const allDone = [day(60, true, TODAY), day(30, false, null, { optional: true })];
+  const fcDone = insights.slippageForecast(allDone, TODAY, "2026-12-20");
+  t.eq(fcDone.status, "done", "0 remaining primary leaves → 'done'");
+  t.eq(fcDone.driftDays, 0, "done has 0 drift");
+
+  // Zero-estimate remaining leaves fall back to leaf pace
+  const zeroEst = [
+    day(0, true, TODAY),
+    day(0, false, null),
+  ];
+  const fcZero = insights.slippageForecast(zeroEst, TODAY, "2027-01-10");
+  t.eq(fcZero.daysLeft, 28, "zero-est remaining uses leaf pace (1 / (1/28) = 28d)");
+  t.eq(fcZero.finish, util.addDays(TODAY, 28), "finish matches leaf-pace projection");
+
+  // Empty required list
+  t.eq(insights.slippageForecast([], TODAY, "2026-12-20"), null, "no required leaves → null");
+}
+
+t.group("slippageForecast UI: renders card, fallback text, and separates __all__ vs __main__");
+{
+  store.resetAll();
+  // No recent effort → fallback copy, never Infinity/NaN
+  localStorage.setItem("roadmaps_insights_scope", "__all__");
+  insights.renderInsights(view);
+  const fcEmptyCard = view.querySelector(".ins-forecast");
+  t.ok(fcEmptyCard, "forecast card renders inside Insights");
+  t.ok(fcEmptyCard.classList.contains("insufficient"), "insufficient class applied when no recent data");
+  t.ok(fcEmptyCard.textContent.includes("Need more recent data"), "shows fallback text instead of Infinity");
+  t.ok(!/Infinity|NaN/.test(fcEmptyCard.textContent), "no Infinity or NaN in forecast card");
+
+  // Complete one main task + one side task (side-test has 2 leaves, registered earlier)
+  const mainRm = reg.getRoadmap("interp-go");
+  const mainLeaf = mainRm.leaves.find(l => !l.optional && (mainRm.objById.get(l.obj) || {}).tier !== "secondary");
+  doneOnDate(mainRm.slug, mainLeaf.id, TODAY);
+  doneOnDate("side-test", "d01.t1", TODAY);
+
+  const fcAllData = insights.slippageForecast(insights.collectLeaves("__all__"), TODAY, "2027-11-09");
+  const fcMainData = insights.slippageForecast(insights.collectLeaves("__main__"), TODAY, "2027-11-09");
+  t.eq(fcAllData.recentMins, fcMainData.recentMins + 20, "__all__ forecast includes side-test 20m; __main__ excludes it");
+  t.eq(fcAllData.remainingMins, fcMainData.remainingMins + 25, "__all__ remaining includes side-test's undone 25m");
+
+  // Switch UI to __main__ and verify forecast card renders computed date + pace without side-test
+  localStorage.setItem("roadmaps_insights_scope", "__main__");
+  insights.renderInsights(view);
+  const fcMainCard = view.querySelector(".ins-forecast");
+  t.ok(fcMainCard && !fcMainCard.classList.contains("insufficient"), "__main__ forecast card computes finish date");
+  t.ok(fcMainCard.textContent.includes(util.fmtDateHuman(fcMainData.finish)), "__main__ card displays main forecasted finish date");
+
+  // Confirm stats.js ceiling-based projection is unaffected by Insights forecast
+  const projBefore = statsMod.computeAll(mainRm).projection;
+  t.ok(typeof projBefore.expectedFinish === "string" && projBefore.expectedFinish.length === 10,
+    "stats.js projection.expectedFinish remains intact");
+  store.resetAll();
+}
+
 t.done();

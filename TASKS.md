@@ -287,3 +287,331 @@ author real content; finish with `9` polish and `10` verify.
 
 **Manual run:** `php -S localhost:8000 router.php`, open `http://localhost:8000`, unlock with the
 project secret `whatevertheFx`.
+
+---
+
+# Planned Enhancements & Innovations (from [IDEAS.md](IDEAS.md))
+
+The phases below plan each of the 12 ideas from [IDEAS.md](IDEAS.md) in the exact same order.
+Each phase is independent unless noted, requires **no SQLite schema migration** (`journey_state`
+already accepts arbitrary `item_id` ≤ 256 B and `kind` ≤ 64 B), and keeps all existing core
+math invariants intact.
+
+> **Status: 📝 PLANNED (not yet implemented).** Review and prioritize which phases to build first.
+
+---
+
+## Phase 11 — Cross-roadmap On-Time Trend & Slippage Forecast (Complexity: Low · Breaking changes: None · Est: ~2–3h)
+Add a **"Finish-date drift"** readout/KPI in Insights comparing each scope's *original plan end*
+against a *rolling actual pace finish* (derived from your real last-4-week completion rate instead
+of the theoretical 180m/day ceiling).
+
+- [x] 🧠 Define the rolling-pace formula cleanly in `insights.js`:
+  - Window = last 28 calendar days ending today (`[today-27, today]`), counting completed required
+    primary leaves/minutes in the active scope (`__all__`, `__main__`, or single roadmap).
+  - Derive `avgMinsPerDay` (and fallback/guard when active days or completed mins = 0 → show
+    `"Need more recent data"` rather than `Infinity` or today's date).
+  - Compare `rollingFinish = addDays(today, Math.ceil(remainingPrimaryMins / avgMinsPerDay))`
+    against `planEnd` (latest effective `dayDate()` across scope roadmaps).
+  - Compute signed drift in days/weeks (`+N days late` / `−N days early` / `On plan`).
+- [x] 🛠️ Add a small pure helper `slippageForecast(leaves, today, planEnd)` in `public/assets/js/insights.js`
+  (exported for unit tests). Keep `stats.js`'s ceiling-based `projection` untouched so existing
+  tests and hero semantics never shift.
+- [x] 🛠️ Render a **"Forecasted finish"** KPI or compact drift sub-card inside `buildBody()` in
+  `public/assets/js/insights.js` (honoring `All roadmaps`, `Main only`, and single-roadmap scopes,
+  with theme tokens from `public/assets/css/insights.css`).
+- [x] 🛠️ Handle edge cases: all tasks complete (`remainingMins === 0`), zero recent effort,
+  plan end in the past with remaining work, and `doneDate`-less completions.
+- [x] ✅ Add unit + JSDOM tests in `tests/insights.test.mjs` covering early/on-plan/late drift,
+  empty-window fallback, and `__all__` vs `__main__` separation.
+
+---
+
+## Phase 12 — Adaptive "Catch-up Planner" (What-if Re-balancer) (Complexity: Medium-High · Breaking changes: None · Est: ~5–7h)
+When overdue tasks exist, offer a custom modal that proposes re-distributing them across the next
+14 days strictly under the `180m` daily ceiling — previewing before/after daily load bars before
+applying moves in one click (with Undo).
+
+- [ ] 🧠 Design the greedy allocation algorithm in a new pure module `public/assets/js/rebalance.js`:
+  - Gather overdue, non-optional, uncompleted parent tasks across the selected roadmap(s) (preserving
+    per-roadmap **authored order** so prerequisite order is never broken).
+  - Compute remaining daily capacity on each candidate date in `[today, today+13]` across *all*
+    roadmaps (`DAILY_CAP_MINS - currentRequiredMins`), matching `horizon.js`'s ceiling math.
+  - For each overdue task, find the earliest destination day card in the **same roadmap** within
+    that window whose date keeps total cross-roadmap load `<= 180m`. Track unplaceable overflow
+    explicitly (never silently exceed the cap or cross roadmaps).
+  - Respect bonus tasks (excluded) and moved tasks (use `currentDay()`).
+- [ ] 🛠️ Build the preview modal UI (reusing `openModal` from `ui.js`):
+  - Summary header (`X overdue · Y placed · Z unplaceable`).
+  - Per-date before/after stacked load bars (`180m` ceiling line clearly marked).
+  - Per-task checkboxes so the user can accept/skip individual suggested moves.
+- [ ] 🛠️ Apply accepted moves in a single batch via `store.setMove()`, capturing previous move
+  values to power one-click **Undo** via toast (mirroring `moves.js` `doMove()`).
+- [ ] 🛠️ Wire entry-point buttons in `#/today` (only shown when `overdueN > 0`) and `#/horizon`.
+- [ ] ⚠️ Watch-out: never modify `origDate` / authored roadmap files — moves only write `move:`
+  rows, so on-time history stays 100% honest.
+- [ ] ✅ Add `tests/rebalance.test.mjs` verifying cap enforcement across shared dates, authored-order
+  preservation, overflow reporting, partial selection, and undo restoration.
+
+---
+
+## Phase 13 — Interactive Session Timer (Built-in Focus / Pomodoro) (Complexity: Medium · Breaking changes: None · Est: ~5–6h)
+Add a lightweight, pause/resume focus timer on tasks (classic stopwatch or Pomodoro intervals) with
+optional logging of **actual minutes vs estimated minutes** into a `meta` key, feeding an
+*Estimation Accuracy* chart in Insights.
+
+- [ ] 🧠 Define state storage format (no DB schema changes needed):
+  - Key: `actual_min:<leafId>` (`kind: "meta"`, value: integer minutes string, e.g. `"42"`).
+  - Add `"actual_min:"` to `reconcile.js` (`referentOf`) and `registry.js` (`RESERVED`) so
+    renamed/pruned tasks are handled cleanly and IDs cannot collide.
+  - Keep active/paused running timer state in `localStorage` (survives rerenders/tab switches) and
+    only persist completed logged minutes to SQLite.
+- [ ] 🛠️ Create `public/assets/js/timer.js`:
+  - Singleton floating mini-pill (docked bottom-left, unobtrusive, keyboard-accessible) supporting
+    Focus/Stopwatch mode and optional `25/5` Pomodoro preset.
+  - Controls: Start / Pause / Reset / "Log & stop" (optional auto-prompt to tick task done on finish).
+  - Audio/title indicator toggle (no nagging browser notification permissions required).
+- [ ] 🛠️ Add a subtle timer trigger button beside the estimate (`t-est`) on task/sub-task rows in
+  `render.js` and `openDayLens()` in `atlas.js` (keeping card layout clean on mobile).
+- [ ] 🛠️ Add an **Estimation accuracy** chart in `insights.js`:
+  - Compare logged `actual_min` vs authored `est` by category (`read`, `watch`, `code`, `project`,
+    etc.), only appearing once at least 3 tasks have logged actual minutes (hbars or diverging bars).
+- [ ] ⚠️ Watch-out: never mix `actual_min` into `stats.js` `invested` / `remaining` / ETA formulas
+  until explicitly opted in — keep estimated and actual clearly labelled.
+- [ ] ✅ Add `tests/timer.test.mjs` covering timer state transitions, `actual_min:` persistence +
+  `reconcile.js` aliasing/pruning, and accuracy aggregation in Insights.
+
+---
+
+## Phase 14 — Spaced-Repetition Grading on Recall Cards (Complexity: Medium · Breaking changes: None · Est: ~4–6h)
+Upgrade the existing `t.cards` recall flashcards from a static date-rotated sample into a true
+SM-2 spaced-repetition queue with `Again / Hard / Good` grading persisted in SQLite.
+
+- [ ] 🧠 Design compact state keys (no schema migration):
+  - Key: `sr:<taskOrLeafId>:<cardIndex>` (`kind: "meta"`, value: compact JSON
+    `{"e":2.5,"i":1,"r":0,"due":"2026-12-25"}` — ease, interval days, reps, next due YYYY-MM-DD).
+  - Register `"sr:"` in `registry.js` (`RESERVED`) and map it in `reconcile.js` (`referentOf`)
+    to the owning task/leaf id so renames/prunes never orphan silently.
+  - ⚠️ Content-authoring note: card index is stable as long as new cards are appended; note this
+    in `DESIGN.md` if adopted.
+- [ ] 🛠️ Create pure SM-2 scheduler `public/assets/js/recall.js`:
+  - Pure `gradeCard(prev, rating, today)` for `"again" | "hard" | "good"` (clamping ease `>= 1.3`).
+  - Queue builder `dueRecallQueue(roadmaps, today, limit)`: prioritizes overdue cards first, then
+    due-today, then never-graded unlocked cards, falling back to oldest-seen.
+  - Option to include *all* roadmaps with `cards` (currently `render.js` `recallReview()` scans
+    `getSideRoadmaps()`; extend smoothly if main roadmaps add cards later).
+- [ ] 🛠️ Update `flashCard()` and `recallReview()` in `public/assets/js/render.js`:
+  - After revealing an answer, show `Again · Hard · Good` buttons with next-interval preview hints
+    (e.g. `1d`, `3d`, `6d`).
+  - Show a compact `N due for recall` counter and allow grading through the session queue cleanly.
+- [ ] 🛠️ Style buttons and due/completed feedback in `public/assets/css/roadmap.css` (light/dark,
+  touch-friendly hit targets).
+- [ ] ✅ Add `tests/recall.test.mjs` testing SM-2 intervals, ease clamping, due-queue sorting,
+  persistence via `store.js`, and `reconcile.js` handling.
+
+---
+
+## Phase 15 — Global Reading Queue / Unified Library View (Complexity: Medium · Breaking changes: None · Est: ~4–6h)
+Promote `bedrock`'s `library` + `daySources()` source-matching engine into a first-class global
+`#/library` view covering every catalogued book, paper, docs site, and course across all roadmaps.
+
+- [ ] 🔬 Check which roadmaps currently define `library: [...]` (currently `bedrock.js`) and decide
+  whether to also backfill `library` arrays for `rust-fastapi.js`, `interp-go.js`, and `raylib.js`
+  (optional follow-up sub-task — view works cleanly even if only some roadmaps have entries).
+- [ ] 🛠️ Move/export reusable source-matching helpers (`daySources` / `familySources` / `buildLibraryIndex`)
+  from `public/assets/js/daymenu.js` into a clean shared module `public/assets/js/library.js`
+  (so `daymenu.js` and `#/library` share one source of truth).
+- [ ] 🛠️ Reserve route `"library"` in `registry.js` (`validateAll`) and wire it in `app.js`
+  (`GLOBAL_VIEWS`) + sidebar link in `ui.js` (note: check existing `registry.test.mjs` /
+  `horizon.test.mjs` reserved-route checks).
+- [ ] 🛠️ Render `#/library`:
+  - Filter chips by track (`All / Main / Side`), kind (`book`, `docs`, `paper`, `video`, `course`),
+    and free/paid.
+  - Per-source card showing title, author, edition, free/paid tag, linked roadmap badges, progress
+    bar (% of matched leaves done + minutes left), and a **"Next scheduled"** jump link to
+    `#/<slug>/<dayId>`.
+  - Expandable chapter/entry checklist mirroring `sourcesModal()`.
+- [ ] 🛠️ Add `public/assets/css/library.css` (or cohesive rules matching `insights.css` / `horizon.css`).
+- [ ] ✅ Add `tests/library.test.mjs` verifying leaf-to-source aggregation, `(k/n)` continuation
+  inheritance, free/track filters, and route reservation.
+
+---
+
+## Phase 16 — Weekly Review Digest (Complexity: Low-Medium · Breaking changes: None · Est: ~3–4h)
+Add a focused weekly reflection card/modal in `#/today` summarizing *what got done*, *what slipped*,
+*best day*, *personal notes written that week*, and a lightweight *"Plan next week"* checklist.
+
+- [ ] 🧠 Define the review window cleanly (shared helper in `activity.js`):
+  - Default = current rolling week or last completed ISO/plan week (let user toggle **This week / Last week**).
+  - Pull completed leaves & minutes (`activityByDate`), slipped/overdue tasks (`origDate` in window
+    and still undone), best active day, Main vs Side split, and bonus tasks completed.
+  - Pull all `note:<dayId>` entries whose day's effective date falls within the week.
+- [ ] 🛠️ Build `openWeeklyReview()` modal (and optional subtle Sunday/Monday prompt banner in
+  `#/today`, dismissible per week via `localStorage` so it never nags).
+- [ ] 🛠️ Include quick-action links inside the digest: jump to any slipped task's day, open Insights
+  for the active mode, and a tiny copy-to-clipboard Markdown summary button (prepares nicely for
+  Phase 21).
+- [ ] ⚠️ Watch-out: never invent synthetic notes or write review state into `journey_state` unless
+  explicitly desired — derive everything live from existing state + stamps.
+- [ ] ✅ Extend `tests/activity.test.mjs` (or add a small test group) verifying week window
+  boundaries, slipped-task detection, note collection, and Main/Side breakdown.
+
+---
+
+## Phase 17 — GitHub-style Year Activity Heatmap (Complexity: Low-Medium · Breaking changes: None · Est: ~3–4h)
+Add a crisp 52-week SVG activity heatmap in Insights (respecting `All roadmaps`, `Main only`, and
+single-roadmap scopes), where each cell is clickable to inspect that day's effort in `#/today`.
+
+- [ ] 🛠️ Add a reusable `heatmap(opts)` SVG primitive in `public/assets/js/charts.js`:
+  - 52–53 columns × 7 rows (Mon–Sun), month headers, weekday labels (`Mon`, `Wed`, `Fri`), and
+    4–5 intensity levels driven by CSS custom properties (theme-aware light/dark parity).
+  - Accessible `<title>` tooltip per cell (`Thu Dec 24: 1h 45m · 3 tasks`).
+  - Optional `onCellClick(dateStr)` callback.
+- [ ] 🛠️ Wire `heatmapCard(effort, today)` into `buildBody()` in `public/assets/js/insights.js`:
+  - Bucket minutes from `effortByDate(leaves)` (respects the active Insights scope & bonus toggle).
+  - Scale thresholds automatically from daily cap (`0`, `<=30m`, `<=60m`, `<=120m`, `>120m`) rather
+    than noisy per-dataset maxes so a single 3h day doesn't wash out 1h days.
+  - Clicking a day jumps to `#/today` pre-selected to that date (small optional `effortDate` param
+    helper in `render.js` / `app.js`).
+- [ ] 🛠️ Make horizontally scrollable inside its own card container on mobile (`360px` width —
+  never cause horizontal page scroll).
+- [ ] ✅ Add unit assertions for `heatmap()` in `tests/charts.test.mjs` and a render smoke test in
+  `tests/insights.test.mjs` (including empty history & leap-year/year-boundary alignment).
+
+---
+
+## Phase 18 — Global Command Palette (`Ctrl+K` / `/`) (Complexity: Medium · Breaking changes: None · Est: ~4–5h)
+Add an instant, keyboard-first command palette (`Ctrl+K` / `Cmd+K` / `/` when not typing in an
+input) for fuzzy search across tasks, days, notes, sources, and views.
+
+- [ ] 🛠️ Create `public/assets/js/palette.js`:
+  - Build a lightweight in-memory search index lazily on first open (invalidated on roadmap reload
+    or note edit) covering:
+    - Global views (`Today`, `Insights`, `Horizon`, `Library`, `Bookmarks`).
+    - Roadmaps (both Cards & Atlas views).
+    - Day titles/themes (`#/<slug>/<dayId>`).
+    - Task & sub-task labels (stripped HTML via `plainText()` from `atlas.js`).
+    - User personal notes (`store.getNote`).
+    - Catalogued sources from `library`.
+  - Simple scored substring + token fuzzy matcher (no external dependency, fast on ~1,500 items).
+- [ ] 🛠️ Custom modal overlay with:
+  - Input autofocus, `ArrowUp`/`ArrowDown` selection, `Enter` execute, `Esc` close, focus return.
+  - Result grouping with icons, roadmap accent dot, and completion/date badge.
+  - Quick commands (e.g. `"Toggle theme"`, `"Go to Today"`, `"Insights: Main only"`).
+- [ ] 🛠️ Wire global keydown listener in `app.js` (ignoring shortcuts when focus is inside
+  `input`, `textarea`, `select`, or `[contenteditable]`, and skipping while locked behind the gate).
+- [ ] 🛠️ Add minimal styling in `public/assets/css/shell.css` (light/dark, mobile-safe sheet).
+- [ ] ✅ Add `tests/palette.test.mjs` covering ranking accuracy, HTML stripping, note search,
+  shortcut guard when typing, and keyboard navigation.
+
+---
+
+## Phase 19 — Side-by-Side Track Balance Chart (Complexity: Low · Breaking changes: None · Est: ~2h)
+Add a weekly **Main vs Side vs Bonus** balance bar chart in Insights so you can see at a glance how
+study minutes are actually split across core roadmaps, side roadmaps, and bonus work each week.
+
+- [ ] 🛠️ Add pure aggregator `weeklyTrackSplit(today, maxWeeks = 16)` in `public/assets/js/insights.js`:
+  - Always reads across *all* roadmaps (so the comparison works in both `All` and `Main` modes —
+    clearly labelled `"All roadmaps · weekly minutes split"`).
+  - For each Monday-anchored week, sum completed minutes into `{ main, side, bonus }` (using
+    `rm.kind === "side"` for side, `l.optional` first for bonus, else main).
+- [ ] 🛠️ Reuse the existing stacked `barChart()` in `public/assets/js/charts.js` with three
+  distinct CSS-token series + `miniLegend()` (`Main`, `Side`, `Bonus`) and a `%` share tooltip
+  (e.g. `Week of Dec 14: 6h 20m main (62%) · 2h 40m side (26%) · 1h 10m bonus (12%)`).
+- [ ] 🛠️ Place inside `.ins-grid` in `public/assets/js/insights.js` (only rendered when side
+  roadmaps exist or bonus minutes > 0).
+- [ ] ✅ Add unit assertions in `tests/insights.test.mjs` confirming exact weekly bucketing and
+  mutual exclusivity (`main + side + bonus === total completed mins`).
+
+---
+
+## Phase 20 — Bonus-Day & Secondary-Day Visual Clarity (Complexity: Low · Breaking changes: Minor UI · Est: ~2–3h)
+Give **secondary-only days** (such as `interp-go` `d110+`) a dedicated muted `sec` completion ring
+and ticket state instead of showing `0/0 actual`, while keeping all primary headline percentages
+and required totals untouched.
+
+- [ ] 🧠 Note on behavior change: previously secondary-only days rendered `0% actual` even when
+  fully completed (deliberately excluded from primary progress). The new `sec` ring is purely a
+  *day-level display* change — `stats.js` `overall.actual` / `overall.original` / `overall.ontime`
+  remain 100% primary-only.
+- [ ] 🛠️ In `public/assets/js/stats.js`, compute a lightweight per-day `secondary` bucket
+  (`dayS` map, mirroring `dayB` for bonus) and expose `days[id].secondary = withPct(s)` (plus
+  optional `weeks[id].secondary` for tooltip context).
+- [ ] 🛠️ Update day renderers consistently:
+  - `render.js` (`dayCard()`): detect `secOnly = df.actual.total === 0 && bon.total === 0 && sec.total > 0`
+    and draw a muted `sec` `progRing` (plus `isComplete` highlight when all secondary leaves are done).
+  - `atlas.js` (`dayColumn()` + `drawDayLens()`): mirror `secOnly` ring/bar styling.
+  - `horizon.js` (`ticket()`): show `d/t sec` count and subtle muted badge on secondary-only tickets.
+  - `render.js` (`isDayComplete()`): celebrate when a secondary-only card finishes all its leaves.
+- [ ] 🛠️ Add a muted `.day-ring.sec` token rule in `public/assets/css/roadmap.css` and matching
+  styles in `atlas.css` / `horizon.css`.
+- [ ] ✅ Add checks in `tests/stats.test.mjs`, `tests/render.test.mjs`, `tests/atlas.test.mjs`,
+  and `tests/horizon.test.mjs` verifying secondary-only days flip visually complete while primary
+  headline totals stay untouched.
+
+---
+
+## Phase 21 — Exportable Study Log (Markdown / CSV) (Complexity: Low · Breaking changes: None · Est: ~2–3h)
+Add a one-click export in Insights (and optionally the Weekly Review digest) that downloads a clean
+**Markdown** or **CSV** study log of completed tasks, timestamps, minutes, and personal notes,
+filtered to the active Insights scope.
+
+- [ ] 🛠️ Create pure formatter module `public/assets/js/exportlog.js`:
+  - `buildStudyLogRows(scope, { includeBonus, includeNotes })` returning sorted records
+    `{ date, roadmap, dayTitle, taskLabel, category, tier, optional, estMins, onTime, note }`.
+  - `toMarkdown(rows, meta)`: grouped by week with summary header (total hours, tasks done,
+    on-time rate, bonus count), clean checklists, and blockquoted personal notes.
+  - `toCSV(rows)`: RFC 4180 escaped CSV (`"` doubled, newlines quoted, UTF-8 safe).
+  - Reuse `plainText()` (strip authored HTML tags safely) and existing `downloadJSON`-style blob
+    downloader (add a generic `downloadFile(filename, content, mime)` helper in `util.js`).
+- [ ] 🛠️ Add an `"Export log"` button to the Insights toolbar in `public/assets/js/insights.js`
+  opening a tiny custom modal with Format (`Markdown` / `CSV`), Scope (`All` / `Main` / current
+  roadmap), and checkboxes (`Include bonus`, `Include personal notes`).
+- [ ] ⚠️ Watch-out: sanitize CSV cells starting with `=`, `+`, `-`, `@` (spreadsheet formula
+  injection guard) if opened in Excel/Sheets.
+- [ ] ✅ Add `tests/exportlog.test.mjs` verifying Markdown structure, CSV escaping/formula safety,
+  HTML stripping, scope filtering, and on-time flag accuracy.
+
+---
+
+## Phase 22 — Grace-Window / Sick-Day Mode (Non-destructive) (Complexity: Medium-High · Breaking changes: Minor behavioral · Est: ~6–8h)
+Add a `"Pause journey for N days"` action that cleanly freezes your schedule for a vacation,
+illness, or busy work week **without editing authored roadmap JS files**, preserving streaks and
+on-time fairness across all roadmaps.
+
+- [ ] 🧠 Compare the two storage designs before coding (recommend **Design B**):
+  - *Design A (bulk `daydate:` overrides)* — ❌ breaks on cards with no free gap before the next
+    card (`dayDate()` forbids leapfrogging `nextDate`!).
+  - *Design B (pause spans in SQLite)* — ✅ clean, reversible, works across *all* cards and even
+    back-to-back dates:
+    - Key: `pause:<ulid>` under a global/reserved roadmap key (or per-roadmap slug), `kind: "pause"`,
+      value: JSON `{"from":"2027-01-10","days":7,"reason":"sick"}`.
+    - Compute effective shifted date as `shiftByPauses(authoredDate, pauses)` inside `stats.dayDate()`
+      (adding the cumulative pause days of all pauses starting `<= authoredDate`, *before* any
+      per-card `daydate` override inside its adjusted gap).
+    - Register `"pause:"` in `registry.js` (`RESERVED`) and return `null` (never auto-prune) in
+      `reconcile.js` (`referentOf`).
+- [ ] ⚠️ Watch-out (why marked minor behavioral): shifting effective dates dynamically affects
+  `today` highlights, overdue status, streaks, `planEnd`, `Horizon` ordering, `Insights` burn-up,
+  and milestone deadlines — every view already reads `dayDate()`, so keeping the logic purely inside
+  `stats.js` guarantees consistency, **but** any place checking raw `day.date` instead of `dayDate()`
+  must be audited (`horizon.js`, `moves.js`, `daymenu.js`, `render.js`, `insights.js`).
+- [ ] 🛠️ Create `public/assets/js/pause.js` with pure helpers: `activePauses()`, `shiftByPauses()`,
+  `mergeOverlappingPauses()`, `totalPausedDays()`, and `unpauseEarly()` (shortening an active pause
+  if you return ahead of schedule).
+- [ ] 🛠️ Add a `"Pause journey…"` control in the Settings drawer (`ui.js`):
+  - Custom modal: start date (default today), duration (`1–30` days), optional note/reason, live
+    preview showing new end dates for each roadmap.
+  - Active-pause banner at the top of `#/today` and roadmap heroes with **"Resume now"** and
+    **"Manage pauses"** buttons.
+- [ ] ✅ Add `tests/pause.test.mjs` covering single/multiple/overlapping pauses, streak preservation,
+  on-time fairness during a pause, interaction with per-card `daydate:` overrides, and
+  early-resume adjustment — plus run `./tests/run.sh` to verify zero regression when no pause exists.
+
+---
+
+## Suggested Implementation Order (Value vs Effort)
+1. **Quick wins (Low complexity, high value):** Phase 11 (Slippage Forecast) → Phase 19 (Track Balance) → Phase 20 (Secondary-Day Clarity) → Phase 21 (Exportable Log).
+2. **Consistency & reflection:** Phase 17 (Year Heatmap) → Phase 16 (Weekly Review) → Phase 18 (Command Palette).
+3. **Deep study tooling:** Phase 14 (SM-2 Recall) → Phase 13 (Focus Timer) → Phase 15 (Unified Library).
+4. **Schedule resilience (most involved):** Phase 12 (Catch-up Planner) → Phase 22 (Grace-Window / Pause Mode).

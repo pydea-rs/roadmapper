@@ -41,6 +41,39 @@
 .ins-kpis .kpi.t-bad .v { color: var(--bad); }
 .ins-kpis .kpi .v small { display: inline; white-space: nowrap; }
 
+/* ---- rolling-pace finish-date drift forecast ---- */
+.ins-forecast { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: var(--s3) var(--s5); padding: var(--s3) var(--s4);
+  background: var(--surface); border: 1px solid var(--border); border-left-width: 4px;
+  border-radius: var(--r2); box-shadow: var(--shadow-sm); }
+.ins-forecast.early, .ins-forecast.done { border-left-color: var(--ok); }
+.ins-forecast.on, .ins-forecast.ok { border-left-color: var(--info); }
+.ins-forecast.late { border-left-color: var(--warn); }
+.ins-forecast.overdue { border-left-color: var(--bad); }
+.ins-forecast.insufficient { border-left-color: var(--border-2); }
+.ins-forecast .if-main { min-width: 0; }
+.ins-forecast .if-k { font-size: var(--t-xs); text-transform: uppercase; letter-spacing: .05em;
+  color: var(--text-3); font-weight: 700; }
+.ins-forecast .if-v { font-size: var(--t-lg); font-weight: 800; letter-spacing: -.015em;
+  color: var(--text); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.ins-forecast .if-v.muted { color: var(--text-3); font-weight: 700; }
+.ins-forecast .if-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s4);
+  font-size: var(--t-sm); color: var(--text-2); }
+.ins-forecast .if-item b { color: var(--text); font-variant-numeric: tabular-nums; }
+.ins-forecast .warn-ink { color: var(--bad); font-weight: 700; }
+.ins-forecast .if-badge { display: inline-flex; align-items: center; font-size: var(--t-xs);
+  font-weight: 700; padding: 3px 10px; border-radius: var(--r-pill); font-variant-numeric: tabular-nums; }
+.ins-forecast .if-badge.early, .ins-forecast .if-badge.done {
+  color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.ins-forecast .if-badge.on {
+  color: var(--info); background: color-mix(in srgb, var(--info) 14%, transparent); }
+.ins-forecast .if-badge.late {
+  color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.ins-forecast .if-badge.overdue {
+  color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.ins-forecast .if-badge.insufficient {
+  color: var(--text-3); background: var(--surface-2); border: 1px solid var(--border); }
+
 /* ---- highlights pills ---- */
 .ins-highlights { display: flex; flex-wrap: wrap; gap: var(--s3); }
 .ins-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px;
