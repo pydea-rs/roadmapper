@@ -12,6 +12,7 @@ import { renderRoadmap, renderToday, setRenderHooks, rerender, initDayRest, rele
 import { renderInsights } from "./insights.js";
 import { renderBookmarks } from "./bookmarks.js";
 import { renderHorizon } from "./horizon.js";
+import { renderLibrary } from "./library.js";
 import { installPaletteShortcut, invalidatePaletteIndex, closePalette } from "./palette.js";
 import { restoreTimer } from "./timer.js";
 import { closeLens } from "./atlas.js";
@@ -213,7 +214,7 @@ async function refreshFromServer() {
 }
 
 // slug → renderer for the global (non-roadmap) views; their slugs are reserved.
-const GLOBAL_VIEWS = { today: renderToday, insights: renderInsights, horizon: renderHorizon, bookmarks: renderBookmarks };
+const GLOBAL_VIEWS = { today: renderToday, insights: renderInsights, horizon: renderHorizon, bookmarks: renderBookmarks, library: renderLibrary };
 
 function route() {
   const roadmaps = getRoadmaps();

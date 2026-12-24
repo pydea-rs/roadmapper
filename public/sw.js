@@ -27,6 +27,7 @@ const PRECACHE = [
   "assets/css/insights.css",
   "assets/css/atlas.css",
   "assets/css/horizon.css",
+  "assets/css/library.css",
   "assets/js/app.js",
   "assets/icons/icon-192.png",
   "assets/icons/icon-512.png",

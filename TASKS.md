@@ -415,24 +415,24 @@ SM-2 spaced-repetition queue with `Again / Hard / Good` grading persisted in SQL
 Promote `bedrock`'s `library` + `daySources()` source-matching engine into a first-class global
 `#/library` view covering every catalogued book, paper, docs site, and course across all roadmaps.
 
-- [ ] 🔬 Check which roadmaps currently define `library: [...]` (currently `bedrock.js`) and decide
+- [x] 🔬 Check which roadmaps currently define `library: [...]` (currently `bedrock.js`) and decide
   whether to also backfill `library` arrays for `rust-fastapi.js`, `interp-go.js`, and `raylib.js`
   (optional follow-up sub-task — view works cleanly even if only some roadmaps have entries).
-- [ ] 🛠️ Move/export reusable source-matching helpers (`daySources` / `familySources` / `buildLibraryIndex`)
+- [x] 🛠️ Move/export reusable source-matching helpers (`daySources` / `familySources` / `buildLibraryIndex`)
   from `public/assets/js/daymenu.js` into a clean shared module `public/assets/js/library.js`
   (so `daymenu.js` and `#/library` share one source of truth).
-- [ ] 🛠️ Reserve route `"library"` in `registry.js` (`validateAll`) and wire it in `app.js`
+- [x] 🛠️ Reserve route `"library"` in `registry.js` (`validateAll`) and wire it in `app.js`
   (`GLOBAL_VIEWS`) + sidebar link in `ui.js` (note: check existing `registry.test.mjs` /
   `horizon.test.mjs` reserved-route checks).
-- [ ] 🛠️ Render `#/library`:
+- [x] 🛠️ Render `#/library`:
   - Filter chips by track (`All / Main / Side`), kind (`book`, `docs`, `paper`, `video`, `course`),
     and free/paid.
   - Per-source card showing title, author, edition, free/paid tag, linked roadmap badges, progress
     bar (% of matched leaves done + minutes left), and a **"Next scheduled"** jump link to
     `#/<slug>/<dayId>`.
   - Expandable chapter/entry checklist mirroring `sourcesModal()`.
-- [ ] 🛠️ Add `public/assets/css/library.css` (or cohesive rules matching `insights.css` / `horizon.css`).
-- [ ] ✅ Add `tests/library.test.mjs` verifying leaf-to-source aggregation, `(k/n)` continuation
+- [x] 🛠️ Add `public/assets/css/library.css` (or cohesive rules matching `insights.css` / `horizon.css`).
+- [x] ✅ Add `tests/library.test.mjs` verifying leaf-to-source aggregation, `(k/n)` continuation
   inheritance, free/track filters, and route reservation.
 
 ---

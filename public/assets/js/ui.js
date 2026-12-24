@@ -403,6 +403,13 @@ export function renderSidebar({ roadmaps, active, statsFor, onNavigate, expanded
   bookmarksLink.append(el("span.sb-today-label", { text: "Bookmarks · saved links" }));
   list.append(bookmarksLink);
 
+  const onLibrary = location.hash.replace(/^#\/?/, "") === "library";
+  const libraryLink = el("a.sb-today.sb-library" + (onLibrary ? ".active" : ""),
+    { href: "#/library", "aria-current": onLibrary ? "true" : "false" });
+  libraryLink.append(el("span.sb-ico", { text: "📚" }));
+  libraryLink.append(el("span.sb-today-label", { text: "Library · reading queue" }));
+  list.append(libraryLink);
+
   // Render one roadmap's sidebar entry (+ its quick-jumps when expanded).
   const renderItem = rm => {
     const st = statsFor ? statsFor(rm.slug) : { pct: 0, track: "on" };

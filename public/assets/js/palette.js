@@ -124,6 +124,7 @@ export function buildIndex(hooks = {}) {
   push({ kind: "view", group: "Views", icon: "📊", title: "Go to Insights", sub: "Charts, forecast, heatmap & export", extra: "insights analytics stats charts heatmap export", badge: "view", action: go("#/insights") });
   push({ kind: "view", group: "Views", icon: "🔭", title: "Go to Horizon", sub: "Cross-roadmap timetable ahead", extra: "horizon schedule calendar", badge: "view", action: go("#/horizon") });
   push({ kind: "view", group: "Views", icon: "🔖", title: "Go to Bookmarks", sub: "Saved days & tasks", extra: "bookmarks saved starred", badge: "view", action: go("#/bookmarks") });
+  push({ kind: "view", group: "Views", icon: "📚", title: "Go to Library", sub: "Unified reading queue & sources", extra: "library reading books papers docs sources", badge: "view", action: go("#/library") });
 
   // ---- Roadmaps (both Cards & Atlas views) + content ----
   for (const rm of getRoadmaps()) {
