@@ -483,7 +483,9 @@ export function atlasBoard(rm, S, hooks = {}) {
 function plate(rm, S, week, slots, ctx) {
   const { today, hooks } = ctx;
   const start = week.start ? shiftByPauses(week.start, activePauses()) : slots[0].date;
-  const end = addDays(start, 6);
+  const baseEnd = addDays(start, 6);
+  const lastSlot = slots[slots.length - 1].date;
+  const end = lastSlot > baseEnd ? lastSlot : baseEnd;
   const wf = S.weeks[week.id] || { actual: { pct: 0 }, original: { pct: 0 }, ontime: { pct: 0 }, bonus: { done: 0, total: 0 } };
   const isNow = start <= today && today <= end;
   const isPast = end < today;

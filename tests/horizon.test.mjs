@@ -330,6 +330,31 @@ t.group("edges of the plan");
   t.ok(!$(".sky-now"), "no today needle outside the plan");
 }
 
+t.group("Catch-up button opens modal scoped to visible lanes");
+{
+  const slug = R[2].slug;
+  localStorage.setItem("roadmaps_horizon_hidden", JSON.stringify([slug]));
+  // Ensure an overdue task exists on a visible lane and on the hidden lane
+  const pastVis = R[0].days.find(d => d.date < today && d.tasks.some(x => !x.optional));
+  const pastHid = R[2].days.find(d => d.date < today && d.tasks.some(x => !x.optional));
+  hz.renderHorizon(view);
+  const btn = $(".hz-catchup");
+  t.ok(!!btn, "Horizon renders Catch-up button");
+  let threw = false;
+  try { click(btn); } catch { threw = true; }
+  t.ok(!threw, "clicking Horizon Catch-up button does not throw ReferenceError");
+  const modal = $("#modal-root .modal");
+  t.ok(modal && modal.textContent.includes("Catch-up planner"), "Catch-up modal opens from Horizon");
+  if (pastVis && pastHid) {
+    const txt = modal.textContent;
+    t.ok(!txt.includes(R[2].title), "Catch-up modal excludes hidden lane roadmap");
+  }
+  const cancel = [...(modal ? modal.querySelectorAll("button") : [])].find(b => b.textContent === "Cancel" || b.textContent === "Close");
+  if (cancel) click(cancel);
+  await wait(220);
+  localStorage.removeItem("roadmaps_horizon_hidden");
+}
+
 t.group("wiring — sidebar and reserved route");
 {
   ui.renderSidebar({ roadmaps: R, active: null, expandedSlug: null, statsFor: () => ({ pct: 0, track: "on" }), onNavigate() {} });

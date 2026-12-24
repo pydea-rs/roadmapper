@@ -195,10 +195,9 @@ t.eq(sAfterDone.days.d03.ontime.pct, 100, "d03 on-time is 100%");
 
 /* ---------- 6. Interaction with per-card daydate: overrides ---------- */
 t.group("per-card daydate: overrides work inside shifted gaps");
-// d02 is Jan 9, d03 shifted to Jan 18 → free gap for d02 is Jan 10..17 (today is Jan 12).
+// d02 is Jan 9, d03 shifted to Jan 18; pause covers Jan 10..16 so only Jan 17 is free & unpaused.
 const free = daymenu.freeDatesFor(rm.daysById.get("d02"), TODAY);
-t.eq(free[0], "2027-01-12", "free gap starts at today (Jan 12)");
-t.eq(free[free.length - 1], "2027-01-17", "free gap ends the day before shifted nextDate (Jan 17)");
+t.deep(free, ["2027-01-17"], "freeDatesFor skips paused days (Jan 12–16) and keeps post-pause Jan 17");
 
 // Setting an override inside the shifted gap is respected.
 store.setDayDate(SLUG, "d02", "2027-01-15");
@@ -297,5 +296,52 @@ render.renderToday(view);
 t.eq(view.querySelector(".pause-banner"), null, "Today view hides banner when not paused");
 render.renderRoadmap(rm, view);
 t.eq(view.querySelector(".pause-banner"), null, "Roadmap view hides banner when not paused");
+
+/* ---------- 10. Regression: timeline effective-month grouping & mid-week pause span ---------- */
+t.group("timeline effective-month grouping and mid-week pause span");
+reg.registerRoadmap({
+  slug: "pz-month", title: "Pause Month", icon: "📅", kind: "main",
+  objectives: [{ id: "m", title: "Core", tier: "primary" }],
+  weeks: [{ id: "w1", title: "Week 1", start: "2027-01-27" }],
+  days: [
+    { id: "d01", date: "2027-01-27", week: "w1", title: "Before month end", soft: [], tasks: [
+      { id: "t1", obj: "m", est: 40, label: "Jan task" },
+    ] },
+    { id: "d02", date: "2027-01-30", week: "w1", title: "Shifted into Feb", soft: [], tasks: [
+      { id: "t1", obj: "m", est: 40, label: "Pushed task" },
+    ] },
+  ],
+});
+const rmM = reg.getRoadmap("pz-month");
+store.resetAll();
+// Pause Jan 28 for 7 days → [Jan 28, Feb 4): d01 stays Jan 27, d02 shifts to Feb 6!
+pause.addPause({ from: "2027-01-28", days: 7, reason: "month-cross" });
+render.renderRoadmap(rmM, view);
+const mHeads = [...view.querySelectorAll(".month-head")].map(h => h.textContent);
+t.deep(mHeads, ["January 2027", "February 2027"],
+  "timeline groups shifted days into their effective month without duplicate headers");
+const mGroups = [...view.querySelectorAll(".month-group")];
+t.ok(mGroups[0].querySelector('.day[data-day="d01"]') && !mGroups[0].querySelector('.day[data-day="d02"]'),
+  "January bucket contains only d01");
+t.ok(mGroups[1].querySelector('.day[data-day="d02"]'),
+  "February bucket contains pause-shifted d02");
+
+// Mid-week pause span in Atlas plate & render currentWeekStats (fake today = 2027-01-12)
+store.resetAll();
+pause.addPause({ from: "2027-01-10", days: 7, reason: "mid-week" });
+// On pz-main: w1 starts Jan 8, d04 shifts Jan 14 -> Jan 21 → plate range must show Jan 8 – Jan 21
+const S = stats.computeAll(rm);
+const board = atlas.atlasBoard(rm, S);
+const w1Plate = board.querySelector('[data-atlas-week="w1"]');
+t.ok(w1Plate && w1Plate.querySelector(".plate-range")?.textContent.includes("Jan 21"),
+  "Atlas plate range stretches to cover mid-week pause-shifted tail (Jan 21)");
+t.ok(w1Plate && w1Plate.classList.contains("now"),
+  "Atlas plate stays marked .now during a mid-week pause");
+// Today is Jan 12 (inside w1's stretched [Jan 8, Jan 21] span) → This week KPI is active (not "—")
+render.renderRoadmap(rm, view);
+const wkKpi = [...view.querySelectorAll(".stats-strip .kpi")].find(k => k.querySelector(".k")?.textContent === "This week");
+t.ok(wkKpi && wkKpi.querySelector(".v")?.textContent !== "—",
+  "This week KPI recognizes mid-week pause-stretched span");
+store.resetAll();
 
 t.done();

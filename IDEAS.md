@@ -1,8 +1,8 @@
 # Roadmaps — Ideas & Innovations Backlog (IDEAS.md)
 
 Creative feature ideas and quality-of-life innovations proposed for future development, kept in the
-exact order they were pitched. **None of these are implemented yet** — see
-[TASKS.md](TASKS.md) (**Phases 11–22**) for the step-by-step implementation plan, complexity,
+exact order they were pitched. **All 12 ideas are now implemented** — see
+[TASKS.md](TASKS.md) (**Phases 11–22**) for the step-by-step plan, complexity,
 breaking-change impact, and time estimate for each idea.
 
 All ideas respect the app's core principles:

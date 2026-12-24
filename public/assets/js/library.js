@@ -203,8 +203,8 @@ export function buildLibraryIndex(roadmaps = getRoadmaps()) {
 
   // Sort: sources with upcoming work ordered by next scheduled date, then completed, then unscheduled
   out.sort((a, b) => {
-    const aNext = a.nextItem ? a.nextItem.date : "9999-99-99";
-    const bNext = b.nextItem ? b.nextItem.date : "9999-99-99";
+    const aNext = (a.nextItem && a.nextItem.date) || "9999-99-99";
+    const bNext = (b.nextItem && b.nextItem.date) || "9999-99-99";
     if (aNext !== bNext) return aNext < bNext ? -1 : 1;
     return a.title.localeCompare(b.title);
   });

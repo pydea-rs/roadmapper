@@ -130,7 +130,7 @@ function draw(mount) {
   }
 
   view.append(lookAhead(mount, dates, today));
-  view.append(controls(mount, all, hidden, today));
+  view.append(controls(mount, all, hidden, lanes, today));
 
   /* sticky head: the skyline + lane titles stay in view while the days scroll */
   const head = el("div.hz-head");
@@ -364,7 +364,7 @@ export function jumpTo(mount, date, smooth) {
 }
 
 /* ---- controls: lanes, density, today ---- */
-function controls(mount, all, hidden, today) {
+function controls(mount, all, hidden, lanes, today) {
   const bar = el("div.hz-controls");
   const chips = el("div.hz-lanes", { role: "group", "aria-label": "Roadmaps shown" });
   for (const rm of all) {

@@ -516,4 +516,31 @@ t.group("Today's desktop rail spans exactly the rows it needs (no 999 empty grid
   } else t.ok(true, "(no finder on this frozen day — the span check is covered when one renders)");
 }
 
+t.group("focus timer buttons stay leaf-only on roadmap cards and appear on Today rows");
+{
+  const ru = reg.getRoadmap("rust-fastapi");
+  render.renderRoadmap(ru, view);
+  const parentRow = [...view.querySelectorAll(".task.parent")][0];
+  t.ok(!!parentRow, "roadmap has a parent task with sub-tasks");
+  const parentMeta = [...parentRow.querySelectorAll(":scope > .t-body > .t-meta")][0];
+  t.eq(parentMeta.querySelector(".t-timer-btn"), null,
+    "parent task row does NOT render a timer trigger (leaf-only invariant)");
+  t.ok(parentRow.querySelectorAll(".subtask .t-timer-btn").length > 0,
+    "sub-task leaf rows DO render timer triggers");
+  const plainLeaf = [...view.querySelectorAll(".task:not(.parent):not(.bonus)")][0];
+  if (plainLeaf) t.ok(!!plainLeaf.querySelector(".t-timer-btn"), "plain leaf task renders a timer trigger");
+
+  // Today view renders timer triggers on leaf tasks and sub-tasks (not parent headers)
+  render.renderToday(view);
+  const todayLeaves = [...view.querySelectorAll(".today-card .task:not(.parent)")];
+  for (const row of todayLeaves) t.ok(!!row.querySelector(".t-timer-btn"), "Today leaf task renders timer trigger");
+  const todaySubs = [...view.querySelectorAll(".today-card .subtask")];
+  for (const srow of todaySubs) t.ok(!!srow.querySelector(".t-timer-btn"), "Today sub-task renders timer trigger");
+  const todayParents = [...view.querySelectorAll(".today-card .task.parent")];
+  for (const prow of todayParents) {
+    t.eq(prow.querySelector(":scope > .t-body > .t-meta .t-timer-btn"), null,
+      "Today parent task does NOT render timer trigger on parent row");
+  }
+}
+
 t.done();

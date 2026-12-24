@@ -12,7 +12,7 @@
 
 import * as store from "./store.js";
 import { computeAll, dayDate, leavesOf } from "./stats.js";
-import { activePauses, baseDayDate, shiftByPauses } from "./pause.js";
+import { activePauses, baseDayDate, currentPause, shiftByPauses } from "./pause.js";
 import { daySources } from "./library.js";
 import { openContextMenu, openModal, toast } from "./ui.js";
 import { el, fmtMins, fmtDateHuman, relDay, addDays, dowOf, todayStr } from "./util.js";
@@ -33,7 +33,7 @@ export function freeDatesFor(day, today = todayStr()) {
   const base = shiftByPauses(day.date, pauses);
   const ceil = shiftByPauses(day.nextDate, pauses);
   let d = addDays(base, 1);
-  while (d < ceil) { if (d >= today) out.push(d); d = addDays(d, 1); }
+  while (d < ceil) { if (d >= today && !currentPause(d, pauses)) out.push(d); d = addDays(d, 1); }
   return out;
 }
 

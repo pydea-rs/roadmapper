@@ -491,7 +491,7 @@ async function resetAllIO() {
 async function lockNowIO() {
   await sync.flush();                    // don't strand queued changes behind the lock
   await sync.logout();
-  closeAllModals(); closeLens(true); closeDrawer();
+  hideTimerForLock(); closePalette(); closeAllModals(); closeLens(true); closeDrawer();
   $("#app").hidden = true;
   lock.show();
 }

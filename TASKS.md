@@ -297,7 +297,7 @@ Each phase is independent unless noted, requires **no SQLite schema migration** 
 already accepts arbitrary `item_id` ≤ 256 B and `kind` ≤ 64 B), and keeps all existing core
 math invariants intact.
 
-> **Status: 📝 PLANNED (not yet implemented).** Review and prioritize which phases to build first.
+> **Status: ✅ ALL 12 PHASES IMPLEMENTED (Phases 11–22).** Post-implementation audit complete; all suites green.
 
 ---
 

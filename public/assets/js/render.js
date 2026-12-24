@@ -733,6 +733,7 @@ function todayLeafRow(rm, task, mount, curDay, overdue) {
   const meta = el("div.t-meta");
   meta.append(catChip(task.cat, rm));
   if (task.est) meta.append(el("span.t-est", { html: `${clockIcon()} ${fmtMins(task.est)}` }));
+  meta.append(timerButton({ slug: rm.slug, leafId: task.id, label: task.lead || task.label, estMins: task.est, onLogged: () => drawToday(mount) }));
   if (overdue) meta.append(el("span.t-moved", { text: `from ${relDay(dayDate(rm, rm.slug, curDay))}` }));
   bodyEl.append(meta);
   const recall = taskRecall(rm, task);
@@ -791,6 +792,7 @@ function todayParentRow(rm, task, mount, curDay, overdue) {
     const smeta = el("div.t-meta");
     if (sub.cat && sub.cat !== task.cat) smeta.append(catChip(sub.cat, rm));
     if (sub.est) smeta.append(el("span.t-est", { html: `${clockIcon()} ${fmtMins(sub.est)}` }));
+    smeta.append(timerButton({ slug, leafId: sub.id, label: sub.label || sub.lead, estMins: sub.est, onLogged: () => drawToday(mount) }));
     sbody.append(smeta);
     const srecall = taskRecall(rm, sub);
     if (srecall) sbody.append(srecall);
@@ -1252,13 +1254,23 @@ function statsStrip(rm, S) {
   if (S.softStats.total) strip.append(kpi("Tryouts", `${S.softStats.done}/${S.softStats.total}`));
   return strip;
 }
+function weekEffSpan(rm, week, pauses) {
+  if (!week || !week.start) return null;
+  const start = shiftByPauses(week.start, pauses);
+  let end = addDays(start, 6);
+  for (const d of rm.days) {
+    if (d.week !== week.id) continue;
+    const eff = dayDate(rm, rm.slug, d);
+    if (eff && eff > end) end = eff;
+  }
+  return { start, end };
+}
 function currentWeekStats(rm, S) {
   const today = todayStr();
   const pauses = activePauses();
   const wk = rm.weeks.find(w => {
-    if (!w.start) return false;
-    const ws = shiftByPauses(w.start, pauses);
-    return daysBetween(ws, today) >= 0 && daysBetween(ws, today) <= 6;
+    const sp = weekEffSpan(rm, w, pauses);
+    return sp && sp.start <= today && today <= sp.end;
   });
   if (!wk) return { label: "—", sub: null };
   const f = S.weeks[wk.id];
@@ -1435,8 +1447,8 @@ function msSlideshow(rm, S) {
 function msCard(rm, m, large) {
   const today = todayStr();
   const week = rm.weeksById.get(m.week);
-  const wStart = week && week.start ? shiftByPauses(week.start, activePauses()) : null;
-  const isCurrent = wStart && daysBetween(wStart, today) >= 0 && daysBetween(wStart, today) <= 6;
+  const sp = weekEffSpan(rm, week, activePauses());
+  const isCurrent = sp && sp.start <= today && today <= sp.end;
   const card = el("div.ms." + m.status + (isCurrent ? ".current" : "") + (large ? ".lg" : ""));
   card.append(el("div.ms-week", { text: (week && week.title) || m.week || "" }));
   card.append(el("div.ms-title", { text: m.title }));
@@ -1562,16 +1574,20 @@ const gridIcon = () => `<svg width="15" height="15" viewBox="0 0 24 24" fill="no
  * ================================================================== */
 function timeline(rm, S, open) {
   const wrap = el("div.timeline");
-  const showMonths = rm.months.length > 1;
 
-  // group days by month → week
+  // group days by EFFECTIVE month → week so pause shifts never leave cards under
+  // their old month or duplicate a month header across a shifted boundary.
   const byMonth = new Map();
+  const firstEffByMonth = new Map();
   for (const d of rm.days) {
-    if (!byMonth.has(d.month)) byMonth.set(d.month, new Map());
-    const wm = byMonth.get(d.month);
+    const eff = dayDate(rm, rm.slug, d);
+    const mk = eff ? eff.slice(0, 7) : d.month;
+    if (!byMonth.has(mk)) { byMonth.set(mk, new Map()); firstEffByMonth.set(mk, eff || d.date); }
+    const wm = byMonth.get(mk);
     if (!wm.has(d.week)) wm.set(d.week, []);
     wm.get(d.week).push(d);
   }
+  const showMonths = byMonth.size > 1 || rm.months.length > 1;
 
   // A calendar week can straddle a month boundary (its active days fall in two
   // months), so it appears in two month buckets. Render its FULL header (figures +
@@ -1580,8 +1596,8 @@ function timeline(rm, S, open) {
   const seenWeeks = new Set();
   for (const [monthKey, weeksMap] of byMonth) {
     const mg = el("div.month-group");
-    const firstMonthDay = rm.days.find(d => d.month === monthKey);
-    if (showMonths && firstMonthDay) mg.append(el("div.month-head", { text: monthLabel(dayDate(rm, rm.slug, firstMonthDay)) }));
+    const firstEff = firstEffByMonth.get(monthKey);
+    if (showMonths && firstEff) mg.append(el("div.month-head", { text: monthLabel(firstEff) }));
     for (const [weekId, days] of weeksMap) {
       const cont = seenWeeks.has(weekId);
       seenWeeks.add(weekId);
@@ -1687,11 +1703,12 @@ function interludeCard(rm, il) {
 function progRing(figure, { kind, label, full = false, big = false }) {
   const f = figure || { pct: 0, done: 0, total: 0 };
   const pctv = f.pct || 0;
-  const cap = { actual: "Actual", orig: "Original", ontime: "On-time", bonus: "Bonus" }[kind] || label;
+  const cap = { actual: "Actual", orig: "Original", ontime: "On-time", bonus: "Bonus", sec: "Secondary" }[kind] || label;
   const hint = { actual: "current progress (after any moves)",
     orig: "tasks done regardless of when",
     ontime: "done on or before the original date",
-    bonus: "optional bonus work (counts past 100%)" }[kind] || "";
+    bonus: "optional bonus work (counts past 100%)",
+    sec: "secondary-track work (kept off primary totals)" }[kind] || "";
   const cell = el("div.ring-cell");
   const ring = el("div.day-ring." + kind + (big ? ".big" : ".mini") + (full ? ".full" : ""),
     { style: `--p:${pctv}`, title: `${cap} — ${f.done || 0}/${f.total || 0} (${pctv}%)${hint ? " · " + hint : ""}` });
@@ -1965,7 +1982,6 @@ function parentTaskRow(rm, task, isMovedIn, hostId) {
   const meta = el("div.t-meta");
   meta.append(catChip(task.cat, rm));
   if (task.est) meta.append(el("span.t-est", { html: `${clockIcon()} ${fmtMins(task.est)}` }));
-  meta.append(timerButton({ slug, leafId: task.id, label: task.lead || task.label, estMins: task.est, onLogged: rerender }));
   const chip = movedChip(rm, slug, task, isMovedIn);
   if (chip) meta.append(chip);
   const carried = carriedChip(rm, task);

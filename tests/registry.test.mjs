@@ -43,6 +43,8 @@ for (const slug of ["today", "insights", "horizon", "bookmarks", "library"]) {
   registerRoadmap(base({ slug }));
   t.ok(validateAll().some(p => new RegExp(`\\[${slug}\\].*reserved route`).test(p)), `a roadmap on the reserved route "${slug}" is flagged`);
 }
+registerRoadmap(base({ slug: "pauses" }));
+t.ok(validateAll().some(p => /\[pauses\].*reserved/.test(p)), 'a roadmap on the synthetic "pauses" slug is flagged');
 
 t.group("a derived week starts from its EARLIEST day, not the first-authored one");
 registerRoadmap({ slug: "wk-order", title: "T", objectives: OBJ, days: [
