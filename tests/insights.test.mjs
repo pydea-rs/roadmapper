@@ -397,4 +397,73 @@ t.group("slippageForecast UI: renders card, fallback text, and separates __all__
   store.resetAll();
 }
 
+t.group("weeklyTrackSplit: Monday bucketing, mutual exclusivity, and Track balance chart");
+{
+  store.resetAll();
+  // Register a tiny side roadmap that also has an optional (bonus) leaf to verify
+  // optional takes priority over kind === "side".
+  reg.registerRoadmap({
+    slug: "side-bonus-test", title: "Side Bonus Test", icon: "🧪", kind: "side",
+    objectives: [{ id: "sb", title: "SB", tier: "primary" }],
+    days: [{
+      id: "d01", date: "2026-12-01", soft: [],
+      tasks: [
+        { id: "t1", obj: "sb", est: 40, label: "side req" },
+        { id: "t2", obj: "sb", est: 15, label: "side bonus", optional: true },
+      ],
+    }],
+  });
+  const mainRm = reg.getRoadmap("interp-go");
+  const mainReq = mainRm.leaves.find(l => !l.optional && (mainRm.objById.get(l.obj) || {}).tier !== "secondary");
+  const mainSec = mainRm.leaves.find(l => !l.optional && (mainRm.objById.get(l.obj) || {}).tier === "secondary");
+  const mainBon = mainRm.leaves.find(l => l.optional);
+
+  // Two Monday-anchored weeks:
+  //   Week 1 (Mon 2026-11-30): main req + side req + side optional (bonus)
+  //   Week 2 (Mon 2026-12-07): main secondary req + main bonus
+  doneOnDate(mainRm.slug, mainReq.id, "2026-12-02");     // Wed → week of 2026-11-30
+  doneOnDate("side-bonus-test", "d01.t1", "2026-12-06"); // Sun → week of 2026-11-30
+  doneOnDate("side-bonus-test", "d01.t2", "2026-12-04"); // Fri → week of 2026-11-30 (bonus!)
+  doneOnDate(mainRm.slug, mainSec.id, "2026-12-07");     // Mon → week of 2026-12-07 (main)
+  doneOnDate(mainRm.slug, mainBon.id, "2026-12-07");     // Mon → week of 2026-12-07 (bonus)
+  // Stampless + future-dated completions must be excluded
+  const extraReq = mainRm.leaves.find(l => !l.optional && l.id !== mainReq.id && l.id !== mainSec.id);
+  store.setTask(mainRm.slug, extraReq.id, true);
+  store.setCell(mainRm.slug, `done_at:${extraReq.id}`, "meta", null); // genuinely stampless
+  const futureLeaf = mainRm.leaves.find(l => !l.optional && l.id !== mainReq.id && l.id !== mainSec.id && l.id !== extraReq.id);
+  doneOnDate(mainRm.slug, futureLeaf.id, "2026-12-20");  // after TODAY
+
+  const weeks = insights.weeklyTrackSplit(TODAY);
+  t.eq(weeks.length, 2, "buckets into 2 Monday-anchored weeks");
+  t.eq(weeks[0].week, "2026-11-30", "Wed/Fri/Sun map to Monday 2026-11-30");
+  t.eq(weeks[1].week, "2026-12-07", "Mon maps to Monday 2026-12-07");
+  t.eq(weeks[0].main, mainReq.est || 0, "week 1 main = mainReq est");
+  t.eq(weeks[0].side, 40, "week 1 side = required side task (40m), excluding side optional");
+  t.eq(weeks[0].bonus, 15, "side optional leaf routes to bonus (15m)");
+  t.eq(weeks[1].main, mainSec.est || 0, "main secondary required task routes to main");
+  t.eq(weeks[1].side, 0, "week 2 side = 0");
+  t.eq(weeks[1].bonus, mainBon.est || 0, "week 2 bonus = main optional est");
+  t.ok(weeks.every(w => w.main + w.side + w.bonus === w.total),
+    "mutual exclusivity: main + side + bonus === total for every week");
+
+  // maxWeeks cap keeps only the most recent weeks
+  const capped = insights.weeklyTrackSplit(TODAY, 1);
+  t.eq(capped.length, 1, "maxWeeks=1 returns 1 week");
+  t.eq(capped[0].week, "2026-12-07", "maxWeeks keeps the most recent week");
+
+  // UI renders Track balance inside .ins-grid even when viewing Main only
+  localStorage.setItem("roadmaps_insights_scope", "__main__");
+  insights.renderInsights(view);
+  const cards = [...view.querySelectorAll(".ins-grid .ins-card")];
+  const tbCard = cards.find(c => c.querySelector("h3")?.textContent === "Track balance");
+  t.ok(!!tbCard, "Track balance card renders inside .ins-grid under Main mode");
+  t.ok(tbCard.textContent.includes("All roadmaps"), "card hint clarifies All roadmaps scope");
+  const legendText = tbCard.querySelector(".chart-legend")?.textContent || "";
+  t.ok(legendText.includes("Main") && legendText.includes("Side") && legendText.includes("Bonus"),
+    "legend shows Main, Side, and Bonus");
+  const tipTitle = tbCard.querySelector("svg.barchart .bar title")?.textContent || "";
+  t.ok(/Week of .*:.*%/.test(tipTitle), "stacked bar tooltip includes week date and % share");
+  store.resetAll();
+}
+
 t.done();

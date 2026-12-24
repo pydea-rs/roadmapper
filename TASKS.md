@@ -510,17 +510,17 @@ input) for fuzzy search across tasks, days, notes, sources, and views.
 Add a weekly **Main vs Side vs Bonus** balance bar chart in Insights so you can see at a glance how
 study minutes are actually split across core roadmaps, side roadmaps, and bonus work each week.
 
-- [ ] 🛠️ Add pure aggregator `weeklyTrackSplit(today, maxWeeks = 16)` in `public/assets/js/insights.js`:
+- [x] 🛠️ Add pure aggregator `weeklyTrackSplit(today, maxWeeks = 16)` in `public/assets/js/insights.js`:
   - Always reads across *all* roadmaps (so the comparison works in both `All` and `Main` modes —
     clearly labelled `"All roadmaps · weekly minutes split"`).
   - For each Monday-anchored week, sum completed minutes into `{ main, side, bonus }` (using
     `rm.kind === "side"` for side, `l.optional` first for bonus, else main).
-- [ ] 🛠️ Reuse the existing stacked `barChart()` in `public/assets/js/charts.js` with three
+- [x] 🛠️ Reuse the existing stacked `barChart()` in `public/assets/js/charts.js` with three
   distinct CSS-token series + `miniLegend()` (`Main`, `Side`, `Bonus`) and a `%` share tooltip
   (e.g. `Week of Dec 14: 6h 20m main (62%) · 2h 40m side (26%) · 1h 10m bonus (12%)`).
-- [ ] 🛠️ Place inside `.ins-grid` in `public/assets/js/insights.js` (only rendered when side
+- [x] 🛠️ Place inside `.ins-grid` in `public/assets/js/insights.js` (only rendered when side
   roadmaps exist or bonus minutes > 0).
-- [ ] ✅ Add unit assertions in `tests/insights.test.mjs` confirming exact weekly bucketing and
+- [x] ✅ Add unit assertions in `tests/insights.test.mjs` confirming exact weekly bucketing and
   mutual exclusivity (`main + side + bonus === total completed mins`).
 
 ---

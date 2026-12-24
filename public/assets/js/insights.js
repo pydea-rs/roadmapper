@@ -263,6 +263,32 @@ export function slippageForecast(leaves, today, planEnd = null) {
   };
 }
 
+/** Weekly completed-minute split across ALL roadmaps (regardless of Insights
+ *  scope), bucketed by Monday-anchored calendar week. Mutually exclusive rule:
+ *  optional → bonus, else side roadmap → side, else → main. */
+export function weeklyTrackSplit(today, maxWeeks = 16) {
+  const byWeek = new Map();
+  for (const rm of getRoadmaps()) {
+    const isSide = rm.kind === "side";
+    for (const leaf of rm.leaves) {
+      if (!store.isDone(rm.slug, leaf.id)) continue;
+      const doneDate = localDate(store.doneAt(rm.slug, leaf.id));
+      if (!doneDate || (today && doneDate > today)) continue;
+      const est = leaf.est || 0;
+      const wk = mondayOf(doneDate);
+      let e = byWeek.get(wk);
+      if (!e) { e = { week: wk, main: 0, side: 0, bonus: 0, total: 0 }; byWeek.set(wk, e); }
+      if (leaf.optional) e.bonus += est;
+      else if (isSide) e.side += est;
+      else e.main += est;
+      e.total += est;
+    }
+  }
+  let weeks = [...byWeek.values()].sort((a, b) => a.week < b.week ? -1 : a.week > b.week ? 1 : 0);
+  if (maxWeeks > 0 && weeks.length > maxWeeks) weeks = weeks.slice(weeks.length - maxWeeks);
+  return weeks;
+}
+
 /** date → {req, bonus, tasks} minutes completed that calendar day. */
 function effortByDate(leaves) {
   const m = new Map();
@@ -495,6 +521,14 @@ function buildBody(scope) {
     scope === MAIN ? "Progress by main roadmap" : scope === ALL ? "Progress by roadmap" : "Progress by objective",
     isAggScope ? "Actual completion of each roadmap (on-time = share of full plan)." : "Actual completion of each objective in this roadmap (on-time = share of full plan).",
     isAggScope ? roadmapBars(scope) : objectiveBars(scope)));
+
+  // weekly track balance (always across all roadmaps when side tracks or bonus exist)
+  const trackWeeks = weeklyTrackSplit(today);
+  if (getSideRoadmaps().length > 0 || trackWeeks.some(w => w.bonus > 0)) {
+    grid.append(card("Track balance",
+      "All roadmaps · weekly minutes split across main, side, and bonus work.",
+      trackBalanceChart(trackWeeks)));
+  }
 
   out.push(grid);
 
@@ -762,6 +796,37 @@ function roadmapBars(scope = ALL) {
     });
   }
   return rows.length ? hbars(rows) : emptyChart("No roadmaps.");
+}
+
+function trackBalanceChart(weeks) {
+  const nonEmpty = weeks.filter(w => w.total > 0);
+  if (!nonEmpty.length) return emptyChart("No completed work yet.");
+  const fmtPart = (mins, label, total) => `${fmtMins(mins)} ${label} (${pct(mins, total)}%)`;
+  const bars = nonEmpty.map((w, i) => {
+    const dt = parseDate(w.week);
+    const parts = [
+      w.main > 0 ? fmtPart(w.main, "main", w.total) : null,
+      w.side > 0 ? fmtPart(w.side, "side", w.total) : null,
+      w.bonus > 0 ? fmtPart(w.bonus, "bonus", w.total) : null,
+    ].filter(Boolean).join(" · ");
+    const tip = `Week of ${fmtDateHuman(w.week)}: ${parts}`;
+    return {
+      label: (i === 0 || nonEmpty.length <= 8 || dt.getDate() <= 7) ? `${MONTHS[dt.getMonth()].slice(0, 3)} ${dt.getDate()}` : "",
+      title: tip,
+      segments: [
+        { value: w.main, color: "var(--cat-exercise)", title: tip },
+        { value: w.side, color: "var(--info)", title: tip },
+        { value: w.bonus, color: "var(--ok)", title: tip },
+      ],
+    };
+  });
+  const c = barChart({ bars, height: 240, barLabelEvery: 1, yFmt: axisMins });
+  c.append(miniLegend([
+    { name: "Main", color: "var(--cat-exercise)" },
+    { name: "Side", color: "var(--info)" },
+    { name: "Bonus", color: "var(--ok)" },
+  ]));
+  return c;
 }
 
 function miniLegend(items) {
