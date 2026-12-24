@@ -14,7 +14,7 @@ import { renderBookmarks } from "./bookmarks.js";
 import { renderHorizon } from "./horizon.js";
 import { renderLibrary } from "./library.js";
 import { installPaletteShortcut, invalidatePaletteIndex, closePalette } from "./palette.js";
-import { restoreTimer } from "./timer.js";
+import { restoreTimer, hideTimerForLock } from "./timer.js";
 import { closeLens } from "./atlas.js";
 import { sidebarStats, dayDate } from "./stats.js";
 import { reconcile } from "./reconcile.js";
@@ -64,7 +64,7 @@ async function boot() {
   // from login). Ask to sign in again; queued changes stay in memory and are written
   // by startApp's load (which flushes first) right after the unlock.
   sync.onAuthExpired(() => {
-    closePalette(); closeAllModals(); closeLens(true); closeDrawer();
+    hideTimerForLock(); closePalette(); closeAllModals(); closeLens(true); closeDrawer();
     $("#app").hidden = true;
     lock.show("Your session expired — sign in again. Unsaved changes are kept and will be saved.");
   });

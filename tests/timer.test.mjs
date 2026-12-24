@@ -76,6 +76,28 @@ t.group("timer state transitions: start, pause, resume, reset, mode switch, log"
   const tiny = timer.logAndStopTimer({ markDone: false, nowMs: T0 + 10000 });
   t.eq(tiny.logged, false, "session under 30s is not logged");
   t.eq(timer.getActualMins("tm-rm", "d01.t2"), 0, "no row written for <30s session");
+
+  // Regression: resetTimer() must clear focusLoggedMs + phase too
+  timer.startTimer({ slug: "tm-rm", leafId: "d01.t3", label: "Reset test", estMins: 30, mode: "stopwatch" }, T0);
+  timer.setTimerMode("pomodoro", T0 + 600000); // 10m carried into focusLoggedMs
+  const resetSt = timer.resetTimer();
+  t.eq(resetSt.focusLoggedMs, 0, "reset clears carried focusLoggedMs");
+  t.eq(resetSt.phase, "focus", "reset returns phase to focus");
+  t.eq(resetSt.elapsedMs, 0, "reset clears elapsedMs");
+
+  // Regression: checkPomodoroRollover returns true and switches to break with 25m logged
+  timer.resumeTimer(T0);
+  const rolled = timer.checkPomodoroRollover(T0 + 25 * 60 * 1000);
+  t.eq(rolled, true, "Pomodoro rollover signals true on phase transition");
+  const brkSt = timer.getTimerState();
+  t.eq(brkSt.phase, "break", "switches to break phase");
+  t.eq(brkSt.focusLoggedMs, 25 * 60 * 1000, "preserves completed 25m focus block");
+
+  // hideTimerForLock removes pill without losing elapsed time in localStorage
+  timer.hideTimerForLock();
+  t.eq(document.getElementById("focus-timer"), null, "hideTimerForLock hides floating pill");
+  t.ok(!!localStorage.getItem(timer.TIMER_STORAGE_KEY), "hideTimerForLock preserves state for re-login");
+  timer.dismissTimer();
   store.resetAll();
 }
 

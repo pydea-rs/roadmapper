@@ -5,7 +5,7 @@
 
 import { getRoadmaps } from "./registry.js";
 import * as store from "./store.js";
-import { dayDate } from "./stats.js";
+import { dayDate, currentDay } from "./stats.js";
 import { plainText } from "./atlas.js";
 import { el, fmtDateHuman, fmtMins, pct } from "./util.js";
 
@@ -134,20 +134,23 @@ export function buildLibraryIndex(roadmaps = getRoadmaps()) {
     for (const src of lib) ensure(src);
 
     for (const day of rm.days) {
-      const eff = dayDate(rm, rm.slug, day) || day.date || "";
-      const dayTitle = plainText(day.title || day.id);
       for (const { src, items } of daySources(rm, day)) {
         const entry = ensure(src);
         for (const it of items) {
           const leafKey = `${rm.slug}:${it.id}`;
           if (entry.seenLeaves.has(leafKey)) continue;
           entry.seenLeaves.add(leafKey);
+          const leafObj = rm.leavesById ? rm.leavesById.get(it.id) : null;
+          const ownerTask = leafObj && leafObj.parent ? rm.tasksById.get(leafObj.parent) : (rm.tasksById ? rm.tasksById.get(it.id) : null);
+          const curDayId = ownerTask ? (currentDay(rm, rm.slug, ownerTask) || day.id) : day.id;
+          const curDayObj = (rm.daysById && rm.daysById.get(curDayId)) || day;
+          const eff = dayDate(rm, rm.slug, curDayObj) || curDayObj.date || "";
           entry.items.push({
             slug: rm.slug,
             rmTitle: rmMeta.title,
             rmIcon: rmMeta.icon,
-            dayId: day.id,
-            dayTitle,
+            dayId: curDayObj.id,
+            dayTitle: plainText(curDayObj.title || curDayObj.id),
             date: eff,
             leafId: it.id,
             label: it.label,
@@ -162,7 +165,11 @@ export function buildLibraryIndex(roadmaps = getRoadmaps()) {
   const out = [];
   for (const entry of byKey.values()) {
     entry.items.sort((a, b) => {
-      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      if (a.date !== b.date) {
+        if (!a.date) return 1;
+        if (!b.date) return -1;
+        return a.date < b.date ? -1 : 1;
+      }
       if (a.slug !== b.slug) return a.slug < b.slug ? -1 : 1;
       return a.leafId < b.leafId ? -1 : a.leafId > b.leafId ? 1 : 0;
     });

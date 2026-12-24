@@ -106,6 +106,14 @@ t.group("buildLibraryIndex: aggregation, cross-roadmap merge, (k/n) inheritance"
   const rfc = idx.find(s => s.id === "rfc");
   t.eq(rfc.totalLeaves, 0, "unmatched catalogued source still appears with 0 entries");
   t.eq(rfc.nextItem, null, "unmatched source has nextItem = null");
+
+  // Regression: moving a task updates its Library entry & nextItem to the destination day
+  store.setMove("lib-main", "d01.t1", "d02");
+  const movedIdx = lib.buildLibraryIndex([reg.getRoadmap("lib-main"), reg.getRoadmap("lib-side")]);
+  const movedDdia = movedIdx.find(s => s.url === "https://dataintensive.net");
+  t.eq(movedDdia.nextItem.slug, "lib-side", "after moving lib-main d01.t1 → d02 (Dec 22), earliest undone is lib-side d01 (Dec 21)");
+  t.eq(movedDdia.items.filter(i => i.slug === "lib-main" && i.leafId === "d01.t1.s2")[0].dayId, "d02",
+    "moved leaf points to its destination dayId (d02)");
   store.resetAll();
 }
 

@@ -149,6 +149,8 @@ export function resetTimer() {
   state.running = false;
   state.startedAt = null;
   state.elapsedMs = 0;
+  state.focusLoggedMs = 0;
+  state.phase = "focus";
   saveState();
   syncLoop();
   renderPill();
@@ -165,6 +167,7 @@ export function setTimerMode(mode, nowMs = Date.now()) {
   state.elapsedMs = 0;
   state.startedAt = state.running ? nowMs : null;
   saveState();
+  updateTitle();
   renderPill();
   return getTimerState();
 }
@@ -181,6 +184,15 @@ export function toggleTimerSound() {
 export function dismissTimer() {
   state = null;
   saveState();
+  syncLoop();
+  restoreTitle();
+  if (pillEl) { pillEl.remove(); pillEl = null; }
+}
+
+/** Pause and remove the floating pill (e.g. when the session expires behind the
+ *  lock screen) while keeping accumulated elapsed time in localStorage. */
+export function hideTimerForLock() {
+  if (state && state.running) pauseTimer();
   syncLoop();
   restoreTitle();
   if (pillEl) { pillEl.remove(); pillEl = null; }
@@ -225,6 +237,7 @@ function playChime() {
     gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.55);
     osc.connect(gain); gain.connect(ctx.destination);
     osc.start(); osc.stop(ctx.currentTime + 0.6);
+    setTimeout(() => { try { ctx.close(); } catch {} }, 800);
   } catch {}
 }
 
@@ -242,10 +255,10 @@ function restoreTitle() {
   }
 }
 
-function checkPomodoroRollover(nowMs = Date.now()) {
-  if (!state || !state.running || state.mode !== "pomodoro") return;
+export function checkPomodoroRollover(nowMs = Date.now()) {
+  if (!state || !state.running || state.mode !== "pomodoro") return false;
   const target = state.phase === "break" ? POMO_BREAK_MS : POMO_FOCUS_MS;
-  if (elapsedMsNow(state, nowMs) < target) return;
+  if (elapsedMsNow(state, nowMs) < target) return false;
 
   if (state.phase === "focus") {
     state.focusLoggedMs = (state.focusLoggedMs || 0) + POMO_FOCUS_MS;
@@ -259,6 +272,7 @@ function checkPomodoroRollover(nowMs = Date.now()) {
   state.startedAt = nowMs;
   saveState();
   playChime();
+  return true;
 }
 
 function syncLoop() {
@@ -266,8 +280,8 @@ function syncLoop() {
   if (state && state.running) {
     updateTitle();
     tickId = setInterval(() => {
-      checkPomodoroRollover();
-      updateClockText();
+      if (checkPomodoroRollover()) renderPill();
+      else updateClockText();
       updateTitle();
     }, 1000);
   } else {
