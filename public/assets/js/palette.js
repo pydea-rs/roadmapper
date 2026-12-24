@@ -94,6 +94,14 @@ export function buildIndex(hooks = {}) {
       else go("#/today")();
     },
   });
+  if (hooks.onOpenWhatsNew) {
+    push({
+      kind: "command", group: "Commands", icon: "✨",
+      title: "What's new — feature guide", sub: "Guided tour of recent features, shortcuts, and options",
+      extra: "whats new guide tour help onboarding features shortcuts",
+      action: () => hooks.onOpenWhatsNew(),
+    });
+  }
   push({
     kind: "command", group: "Commands", icon: "📊",
     title: "Insights: All roadmaps", sub: "View combined stats across main and side tracks",

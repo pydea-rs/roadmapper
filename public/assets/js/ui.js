@@ -647,6 +647,24 @@ function buildDrawerBody() {
   ]));
   body.append(session);
 
+  body.append(el("hr.hr"));
+
+  // Guide — manually reopen the What's New feature walkthrough anytime
+  if (drawerHooks.openWhatsNew) {
+    const guide = el("div.set-group");
+    guide.append(el("h3", { text: "Guide" }));
+    const unseen = !!(drawerHooks.whatsNewUnseen && drawerHooks.whatsNewUnseen());
+    const btn = el("button.btn.block", { type: "button", id: "drawer-whatsnew-btn" });
+    btn.append(document.createTextNode("What's new"));
+    if (unseen) btn.append(el("span.set-badge-new", { text: "New" }));
+    btn.onclick = () => drawerHooks.openWhatsNew();
+    const row = el("div", { style: "display:flex;gap:var(--s2);margin-top:var(--s2)" });
+    row.append(btn);
+    guide.append(row);
+    body.append(guide);
+    body.append(el("hr.hr"));
+  }
+
   const meta = el("div.set-group");
   meta.append(el("p", { style: "color:var(--text-3);font-size:var(--t-xs)",
     html: "Roadmaps · v1 · self-hosted, single-owner" }));

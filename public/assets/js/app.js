@@ -14,7 +14,8 @@ import { renderBookmarks } from "./bookmarks.js";
 import { renderHorizon } from "./horizon.js";
 import { renderLibrary } from "./library.js";
 import { openPauseModal, currentPause } from "./pause.js";
-import { installPaletteShortcut, invalidatePaletteIndex, closePalette } from "./palette.js";
+import { installPaletteShortcut, invalidatePaletteIndex, closePalette, openPalette } from "./palette.js";
+import { openWhatsNew, maybeShowWhatsNew, hasSeenWhatsNew } from "./whatsnew.js";
 import { restoreTimer, hideTimerForLock } from "./timer.js";
 import { closeLens } from "./atlas.js";
 import { sidebarStats, dayDate } from "./stats.js";
@@ -29,6 +30,7 @@ let activeSlug = null;
 let sidebarExpandedSlug = null;         // which roadmap's sidebar quick-jumps are open (togglable)
 let lock = null;
 let routeWired = false;                 // hashchange listener registered once (survives re-unlock)
+let whatsNewPrompted = false;           // auto-open What's New at most once per page load
 let lastPaintDay = null;                // the local date the current view was drawn for (rollover check)
 
 document.addEventListener("DOMContentLoaded", boot);
@@ -113,15 +115,38 @@ async function startApp() {
   // re-adding it each time would fire route() N times per navigation.
   if (!routeWired) {
     window.addEventListener("hashchange", onHashChange);
-    installPaletteShortcut({ onRepaint: repaintView, onOpenWeeklyReview: () => openWeeklyReview() });
+    installPaletteShortcut(paletteHooks());
     routeWired = true;
     wireLiveRefresh();
   }
   invalidatePaletteIndex();
   restoreTimer(() => repaintView());
   setupGoTop();
-  route();
+  const landed = route();
   updateSidebar();
+  if (landed) promptWhatsNewOnce();
+}
+
+function promptWhatsNewOnce() {
+  if (whatsNewPrompted) return;
+  whatsNewPrompted = true;
+  maybeShowWhatsNew(whatsNewHooks());
+}
+
+function paletteHooks() {
+  return {
+    onRepaint: repaintView,
+    onOpenWeeklyReview: () => openWeeklyReview(),
+    onOpenWhatsNew: () => openWhatsNew(whatsNewHooks()),
+  };
+}
+function whatsNewHooks() {
+  return {
+    openPalette: () => openPalette(paletteHooks()),
+    openWeeklyReview: () => openWeeklyReview(),
+    openPause: () => openPauseModal({ onChange: () => repaintView() }),
+    onSeen: () => refreshDrawer(),
+  };
 }
 
 /* Floating "scroll to top" button, shown once #main is scrolled past the fold.
@@ -177,8 +202,9 @@ function reconcileAll() { for (const rm of getRoadmaps()) reconcile(rm); }
 // re-reads which roadmap is current.
 function onHashChange() {
   closeAllModals();
-  route();
+  const landed = route();
   refreshDrawer();
+  if (landed) promptWhatsNewOnce();
 }
 
 /* ---- keeping a long-open tab current -------------------------------------
@@ -232,7 +258,7 @@ function route() {
     lastPaintDay = todayStr();
     swapView(() => { releaseView($("#view")); globalView($("#view")); updateSidebar(); scrollMainTop(); });
     closeMobileSidebar();
-    return;
+    return true;
   }
 
   let rm = slug && getRoadmap(slug);
@@ -240,7 +266,7 @@ function route() {
     let saved = null; try { saved = localStorage.getItem("roadmaps_last"); } catch {}
     const last = saved || (roadmaps[0] && roadmaps[0].slug);
     rm = getRoadmap(last) || roadmaps[0];
-    if (rm) { location.hash = `#/${rm.slug}`; return; }
+    if (rm) { location.hash = `#/${rm.slug}`; return false; }
   }
   activeSlug = rm.slug;
   sidebarExpandedSlug = rm.slug;     // viewing a roadmap expands its quick-jumps by default
@@ -257,6 +283,7 @@ function route() {
     else requestAnimationFrame(() => scrollToCurrentDay(rm));
   });
   closeMobileSidebar();
+  return true;
 }
 function scrollMainTop() { const m = document.getElementById("main"); if (m) m.scrollTop = 0; }
 
@@ -376,6 +403,8 @@ function drawerHooks() {
     resetAll: resetAllIO,
     resetRoadmap: resetRoadmapIO,
     openPause: () => { closeDrawer(); openPauseModal({ onChange: () => repaintView() }); },
+    openWhatsNew: () => { closeDrawer(); openWhatsNew(whatsNewHooks()); },
+    whatsNewUnseen: () => !hasSeenWhatsNew(),
     pauseStatus: () => {
       const p = currentPause();
       return p ? `Paused until ${p.end}${p.reasons.length ? " · " + p.reasons.join(" · ") : ""}` : null;
