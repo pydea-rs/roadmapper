@@ -379,6 +379,11 @@ function drawToday(mount) {
     disB.onclick = () => {
       try { localStorage.setItem(REVIEW_DISMISS_KEY, promptKey); } catch {}
       banner.remove();
+      const fp = view.querySelector(".finder-panel");
+      if (fp) {
+        const leftRows = [...view.children].filter(c => c !== fp && !c.classList.contains("today-hero")).length;
+        fp.style.gridRow = `2 / span ${Math.max(1, leftRows)}`;
+      }
     };
     banner.append(openB, disB);
     view.append(banner);

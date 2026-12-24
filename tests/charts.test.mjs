@@ -142,6 +142,15 @@ t.group("heatmap — 53-week Mon-Sun grid, thresholds, leap year, tooltips, clic
   const thu = C.heatmap({ endDate: "2026-12-24", weeks: 52, values: {} });
   t.eq(thu.querySelectorAll(".hm-cell").length, 51 * 7 + 4, "skips future days past Thursday endDate");
   t.ok(!thu.querySelector('.hm-cell[data-date="2026-12-25"]'), "future day is omitted");
+
+  // Regression: 2026-12-24 must not drop "Jan" when col 1 contains 2026-01-01
+  const dec24 = C.heatmap({ endDate: "2026-12-24", weeks: 53, values: {} });
+  const decLabels = [...dec24.querySelectorAll(".hm-month")].map(n => n.textContent);
+  t.ok(decLabels.includes("Jan") && decLabels.includes("Dec") && decLabels.length >= 12,
+    `2026-12-24 heatmap renders Jan (got: ${decLabels.join(", ")})`);
+  const vbW = Number(dec24.querySelector("svg.heatmap").getAttribute("viewBox").split(" ")[2]);
+  t.ok([...dec24.querySelectorAll(".hm-month")].every(n => Number(n.getAttribute("x")) + 20 <= vbW),
+    "all month labels fit inside heatmap viewBox with padding");
 }
 
 t.done();

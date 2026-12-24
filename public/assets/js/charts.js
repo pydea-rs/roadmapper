@@ -343,8 +343,8 @@ export function heatmap(opts = {}) {
   const start = addDays(endDate, -((numCols - 1) * 7 + endDow));
 
   const cell = 13, gap = 3, step = cell + gap;
-  const padL = 30, padT = 20;
-  const W = padL + numCols * step - gap + 2;
+  const padL = 30, padT = 20, padR = 14;
+  const W = padL + numCols * step - gap + padR;
   const H = padT + 7 * step - gap + 2;
 
   const svg = s("svg", {
@@ -383,8 +383,18 @@ export function heatmap(opts = {}) {
     if (!useDate) continue;
     const m = parseDate(useDate).getMonth();
     if (m === lastMonth || col - lastLabelCol < 2) continue;
-    // Skip col 0 if col 1 starts the very next month (prevents overlapping text)
-    if (col === 0 && parseDate(colEnd).getMonth() !== m && colEnd <= endDate) continue;
+    // Skip col 0 if col 0 crosses a month OR col 1 starts the next month (so Jan
+    // is never dropped right after Dec@30, e.g. on endDate = 2026-12-24).
+    if (col === 0) {
+      const nextStart = addDays(colStart, 7);
+      let nextHasFirst = false;
+      for (let r = 0; r < 7; r++) {
+        const ds = addDays(nextStart, r);
+        if (ds > endDate) break;
+        if (ds.slice(8, 10) === "01") { nextHasFirst = true; break; }
+      }
+      if (nextHasFirst || (parseDate(colEnd).getMonth() !== m && colEnd <= endDate)) continue;
+    }
     lastMonth = m;
     lastLabelCol = col;
     svg.append(s("text", {

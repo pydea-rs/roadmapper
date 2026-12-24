@@ -173,6 +173,30 @@ t.group("overlay UI: shortcut gate, keyboard navigation, Enter execute, Escape &
   inp3.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
   t.ok(document.querySelector(".pal-item")?.textContent.includes("Note: Day 1"), "rebuilds index with fresh note after invalidation");
   pal.closePalette();
+
+  // Regression: exact-match roadmap hash avoids double onRepaint when leaving #/pal-main/d01
+  let repaints = 0;
+  dom.window.location.hash = "#/pal-main/d01";
+  const idxHooks = pal.buildIndex({ onRepaint: () => { repaints++; } });
+  idxHooks.find(i => i.group === "Roadmaps" && i.title === "Alpha Track — Atlas").action();
+  t.eq(dom.window.location.hash, "#/pal-main", "Atlas roadmap command navigates to #/pal-main");
+  t.eq(repaints, 0, "does not double-fire onRepaint when navigating from a day sub-route");
+  idxHooks.find(i => i.group === "Roadmaps" && i.title === "Alpha Track").action();
+  t.eq(repaints, 1, "does call onRepaint when already on exact #/pal-main hash");
+
+  // Regression: moved task routes to its currentDay instead of stale origin day
+  reg.registerRoadmap({
+    slug: "pal-move", title: "Move Track", icon: "🔀", kind: "main",
+    objectives: [{ id: "m", title: "M", tier: "primary" }],
+    days: [
+      { id: "d01", date: "2026-12-20", title: "Origin", soft: [], tasks: [{ id: "t1", obj: "m", est: 20, label: "Movable task xyz" }] },
+      { id: "d02", date: "2026-12-22", title: "Dest", soft: [], tasks: [] },
+    ],
+  });
+  store.setMove("pal-move", "d01.t1", "d02");
+  const movedIdx = pal.buildIndex();
+  movedIdx.find(i => i.group === "Tasks" && i.title === "Movable task xyz").action();
+  t.eq(dom.window.location.hash, "#/pal-move/d02", "moved task jumps to its current day (d02)");
   store.resetAll();
 }
 

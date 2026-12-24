@@ -7,7 +7,7 @@
 
 import { getRoadmaps, getSideRoadmaps } from "./registry.js";
 import * as store from "./store.js";
-import { dayDate, taskComplete } from "./stats.js";
+import { dayDate, currentDay, taskComplete } from "./stats.js";
 import { plainText } from "./atlas.js";
 import { getSettings, setSetting } from "./ui.js";
 import { el, fmtDateHuman, fmtMins } from "./util.js";
@@ -135,7 +135,7 @@ export function buildIndex(hooks = {}) {
       title: rmTitle, sub: "Open roadmap · Cards view", extra: `${rm.slug} cards timeline`, badge: "Cards",
       action: () => {
         setSetting("timelineView", "cards");
-        const already = window.location.hash.startsWith(`#/${rm.slug}`);
+        const already = window.location.hash === `#/${rm.slug}`;
         go(`#/${rm.slug}`)();
         if (already && hooks.onRepaint) hooks.onRepaint();
       },
@@ -145,7 +145,7 @@ export function buildIndex(hooks = {}) {
       title: `${rmTitle} — Atlas`, sub: "Open roadmap · Atlas board view", extra: `${rm.slug} atlas board`, badge: "Atlas",
       action: () => {
         setSetting("timelineView", "atlas");
-        const already = window.location.hash.startsWith(`#/${rm.slug}`);
+        const already = window.location.hash === `#/${rm.slug}`;
         go(`#/${rm.slug}`)();
         if (already && hooks.onRepaint) hooks.onRepaint();
       },
@@ -199,13 +199,14 @@ export function buildIndex(hooks = {}) {
       for (const task of day.tasks) {
         const tLabel = plainText(task.lead || task.label || task.id);
         const done = task.subs ? taskComplete(rm.slug, task) : store.isDone(rm.slug, task.id);
+        const destDayId = currentDay(rm, rm.slug, task) || day.id;
         push({
           kind: "task", group: "Tasks", icon: done ? "✅" : (task.optional ? "★" : "▫️"), accent,
           title: tLabel,
           sub: `${rmTitle} · ${dayTitle}` + (task.est ? ` · ${fmtMins(task.est)}` : ""),
           extra: `${task.cat || ""} ${task.optional ? "bonus optional" : ""} ${task.id}`,
           badge: done ? "done" : dateBadge,
-          action: go(`#/${rm.slug}/${day.id}`),
+          action: go(`#/${rm.slug}/${destDayId}`),
         });
 
         if (task.subs) {
@@ -218,7 +219,7 @@ export function buildIndex(hooks = {}) {
               sub: `${rmTitle} · ${dayTitle}` + (sub.est ? ` · ${fmtMins(sub.est)}` : ""),
               extra: `${sub.cat || ""} ${tLabel} ${sub.id}`,
               badge: sDone ? "done" : dateBadge,
-              action: go(`#/${rm.slug}/${day.id}`),
+              action: go(`#/${rm.slug}/${destDayId}`),
             });
           }
         }
