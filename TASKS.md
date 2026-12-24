@@ -556,7 +556,7 @@ Add a one-click export in Insights (and optionally the Weekly Review digest) tha
 **Markdown** or **CSV** study log of completed tasks, timestamps, minutes, and personal notes,
 filtered to the active Insights scope.
 
-- [ ] 🛠️ Create pure formatter module `public/assets/js/exportlog.js`:
+- [x] 🛠️ Create pure formatter module `public/assets/js/exportlog.js`:
   - `buildStudyLogRows(scope, { includeBonus, includeNotes })` returning sorted records
     `{ date, roadmap, dayTitle, taskLabel, category, tier, optional, estMins, onTime, note }`.
   - `toMarkdown(rows, meta)`: grouped by week with summary header (total hours, tasks done,
@@ -564,12 +564,12 @@ filtered to the active Insights scope.
   - `toCSV(rows)`: RFC 4180 escaped CSV (`"` doubled, newlines quoted, UTF-8 safe).
   - Reuse `plainText()` (strip authored HTML tags safely) and existing `downloadJSON`-style blob
     downloader (add a generic `downloadFile(filename, content, mime)` helper in `util.js`).
-- [ ] 🛠️ Add an `"Export log"` button to the Insights toolbar in `public/assets/js/insights.js`
+- [x] 🛠️ Add an `"Export log"` button to the Insights toolbar in `public/assets/js/insights.js`
   opening a tiny custom modal with Format (`Markdown` / `CSV`), Scope (`All` / `Main` / current
   roadmap), and checkboxes (`Include bonus`, `Include personal notes`).
-- [ ] ⚠️ Watch-out: sanitize CSV cells starting with `=`, `+`, `-`, `@` (spreadsheet formula
+- [x] ⚠️ Watch-out: sanitize CSV cells starting with `=`, `+`, `-`, `@` (spreadsheet formula
   injection guard) if opened in Excel/Sheets.
-- [ ] ✅ Add `tests/exportlog.test.mjs` verifying Markdown structure, CSV escaping/formula safety,
+- [x] ✅ Add `tests/exportlog.test.mjs` verifying Markdown structure, CSV escaping/formula safety,
   HTML stripping, scope filtering, and on-time flag accuracy.
 
 ---

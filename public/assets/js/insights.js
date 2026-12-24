@@ -13,9 +13,11 @@ import * as store from "./store.js";
 import { localDate } from "./activity.js";
 import { computeAll, dayDate, currentDay, planEndDate, PACE_TOLERANCE_PTS } from "./stats.js";
 import { lineChart, barChart, donut, hbars } from "./charts.js";
+import { openModal, toast } from "./ui.js";
+import { buildStudyLogRows, toMarkdown, toCSV } from "./exportlog.js";
 import {
   el, todayStr, parseDate, addDays, daysBetween, fmtDate, fmtMins,
-  fmtDateHuman, MONTHS, clamp, pct,
+  fmtDateHuman, MONTHS, clamp, pct, downloadFile,
 } from "./util.js";
 
 const ALL = "__all__";
@@ -382,6 +384,9 @@ export function renderInsights(mount) {
     }
     toolbar.append(modeSeg);
   }
+  const expBtn = el("button.btn.sm.ins-export-btn", { type: "button", text: "Export log", title: "Download completed study log as Markdown or CSV" });
+  expBtn.addEventListener("click", () => openExportModal(scope));
+  toolbar.append(expBtn);
   view.append(toolbar);
 
   const body = el("div.ins-body");
@@ -405,6 +410,65 @@ export function renderInsights(mount) {
     paint(scope);
   });
   paint(scope);
+}
+
+function openExportModal(initialScope) {
+  const hasSide = getSideRoadmaps().length > 0;
+  const roadmaps = getRoadmaps();
+  const body = el("div.exp-form");
+
+  const fmtSel = el("select.ins-select#exp-format", { "aria-label": "Export format" });
+  fmtSel.append(
+    el("option", { value: "md", text: "Markdown (.md)" }),
+    el("option", { value: "csv", text: "CSV (.csv)" }),
+  );
+  body.append(el("label.exp-field", {}, el("span.exp-lbl", { text: "Format" }), fmtSel));
+
+  const scSel = el("select.ins-select#exp-scope", { "aria-label": "Export scope" });
+  scSel.append(el("option", { value: ALL, text: "All roadmaps" }));
+  if (hasSide) scSel.append(el("option", { value: MAIN, text: "Main roadmaps only" }));
+  for (const rm of roadmaps) scSel.append(el("option", { value: rm.slug, text: rm.title }));
+  scSel.value = (initialScope === MAIN && !hasSide) ? ALL : (initialScope || ALL);
+  body.append(el("label.exp-field", {}, el("span.exp-lbl", { text: "Scope" }), scSel));
+
+  const bonusCb = el("input#exp-bonus", { type: "checkbox", checked: true });
+  const notesCb = el("input#exp-notes", { type: "checkbox", checked: true });
+  body.append(
+    el("label.exp-check", {}, bonusCb, el("span", { text: "Include bonus tasks" })),
+    el("label.exp-check", {}, notesCb, el("span", { text: "Include personal notes" })),
+  );
+
+  openModal({
+    title: "Export study log",
+    subtitle: "Download completed tasks, minutes, on-time status, and notes.",
+    icon: "📥",
+    body,
+    actions: [
+      { label: "Cancel", variant: "ghost" },
+      {
+        label: "Download",
+        variant: "primary",
+        onClick: () => {
+          const fmt = fmtSel.value === "csv" ? "csv" : "md";
+          const sc = scSel.value;
+          const rows = buildStudyLogRows(sc, {
+            includeBonus: bonusCb.checked,
+            includeNotes: notesCb.checked,
+          });
+          const slugTag = sc === ALL ? "all" : sc === MAIN ? "main" : sc;
+          const scopeLabel = sc === ALL ? "All roadmaps" : sc === MAIN ? "Main roadmaps only" : (getRoadmap(sc)?.title || sc);
+          const today = todayStr();
+          const filename = `study-log-${slugTag}-${today}.${fmt}`;
+          if (fmt === "csv") {
+            downloadFile(filename, toCSV(rows), "text/csv;charset=utf-8");
+          } else {
+            downloadFile(filename, toMarkdown(rows, { title: "Study Log", scopeLabel, generated: today }), "text/markdown;charset=utf-8");
+          }
+          toast(`Exported ${rows.length} task${rows.length === 1 ? "" : "s"} to ${filename}`, { type: "ok" });
+        },
+      },
+    ],
+  });
 }
 
 /** Build every section for a scope. Returns an array of nodes. */

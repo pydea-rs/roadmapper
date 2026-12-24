@@ -137,12 +137,15 @@ export function fmtMins(m) {
 
 /* ---------- misc ---------- */
 export const clone = o => (typeof structuredClone === "function" ? structuredClone(o) : JSON.parse(JSON.stringify(o)));
-export function downloadJSON(filename, obj) {
-  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
+export function downloadFile(filename, content, mime = "text/plain;charset=utf-8") {
+  const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = el("a", { href: url, download: filename });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export function downloadJSON(filename, obj) {
+  downloadFile(filename, JSON.stringify(obj, null, 2), "application/json");
 }
 export function pickFile(accept = "application/json") {
   return new Promise(resolve => {
