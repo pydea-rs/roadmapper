@@ -509,11 +509,11 @@ t.group("Today's desktop rail spans exactly the rows it needs (no 999 empty grid
   const css = readFileSync(new URL("../public/assets/css/roadmap.css", import.meta.url), "utf8");
   t.ok(!/span\s+\d{3,}/.test(css), "no huge fixed `span N` in the stylesheet (each implicit row adds a row gap)");
   render.renderToday(view);
-  const tv = view.querySelector(".today-view"), fp = tv && tv.querySelector(".finder-panel");
-  if (fp) {
-    const leftRows = [...tv.children].filter(c => c !== fp && !c.classList.contains("today-hero")).length;
-    t.eq(fp.style.gridRow, `2 / span ${leftRows}`, `the finder spans the left column's ${leftRows} rows`);
-  } else t.ok(true, "(no finder on this frozen day — the span check is covered when one renders)");
+  const tv = view.querySelector(".today-view"), rail = tv && (tv.querySelector(".today-rail") || tv.querySelector(".finder-panel"));
+  if (rail) {
+    const leftRows = [...tv.children].filter(c => c !== rail && !c.classList.contains("today-hero")).length;
+    t.eq(rail.style.gridRow, `2 / span ${leftRows}`, `the right rail spans the left column's ${leftRows} rows`);
+  } else t.ok(true, "(no rail on this frozen day — the span check is covered when one renders)");
 }
 
 t.group("focus timer buttons stay leaf-only on roadmap cards and appear on Today rows");

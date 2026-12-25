@@ -39,7 +39,7 @@ t.ok(!validateAll().some(p => /\[rsv-clean\]/.test(p)), "well-formed roadmap yie
 t.group("reserved global-route slugs are rejected");
 // today/insights/horizon/bookmarks address the global views in the router — a roadmap
 // claiming one would be permanently unreachable.
-for (const slug of ["today", "insights", "horizon", "bookmarks", "library"]) {
+for (const slug of ["today", "insights", "horizon", "bookmarks", "library", "sidequests"]) {
   registerRoadmap(base({ slug }));
   t.ok(validateAll().some(p => new RegExp(`\\[${slug}\\].*reserved route`).test(p)), `a roadmap on the reserved route "${slug}" is flagged`);
 }

@@ -13,6 +13,7 @@ import { renderInsights } from "./insights.js";
 import { renderBookmarks } from "./bookmarks.js";
 import { renderHorizon } from "./horizon.js";
 import { renderLibrary } from "./library.js";
+import { renderSideQuests, openQuestModal, sideQuestTodayBadge } from "./sidequests.js";
 import { openPauseModal, currentPause } from "./pause.js";
 import { installPaletteShortcut, invalidatePaletteIndex, closePalette, openPalette } from "./palette.js";
 import { openWhatsNew, maybeShowWhatsNew, hasSeenWhatsNew } from "./whatsnew.js";
@@ -138,6 +139,9 @@ function paletteHooks() {
     onRepaint: repaintView,
     onOpenWeeklyReview: () => openWeeklyReview(),
     onOpenWhatsNew: () => openWhatsNew(whatsNewHooks()),
+    onNewSideQuest: () => openQuestModal({
+      onSaved: () => { repaintView(); updateSidebar(); invalidatePaletteIndex(); },
+    }),
   };
 }
 function whatsNewHooks() {
@@ -241,7 +245,7 @@ async function refreshFromServer() {
 }
 
 // slug → renderer for the global (non-roadmap) views; their slugs are reserved.
-const GLOBAL_VIEWS = { today: renderToday, insights: renderInsights, horizon: renderHorizon, bookmarks: renderBookmarks, library: renderLibrary };
+const GLOBAL_VIEWS = { today: renderToday, insights: renderInsights, horizon: renderHorizon, bookmarks: renderBookmarks, library: renderLibrary, sidequests: renderSideQuests };
 
 function route() {
   const roadmaps = getRoadmaps();
@@ -350,6 +354,7 @@ function updateSidebar() {
     roadmaps: getRoadmaps(), active: activeSlug,
     statsFor: slug => { try { return sidebarStats(getRoadmap(slug)); } catch { return { pct: 0, track: "on" }; } },
     onNavigate: onSidebarNav, expandedSlug: sidebarExpandedSlug,
+    sideQuestBadge: sideQuestTodayBadge(),
   });
 }
 function updateSyncPill(s) {

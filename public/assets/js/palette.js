@@ -10,14 +10,16 @@ import * as store from "./store.js";
 import { dayDate, currentDay, taskComplete } from "./stats.js";
 import { plainText } from "./atlas.js";
 import { getSettings, setSetting } from "./ui.js";
+import { listSideQuests, questTypeOf, openQuestModal } from "./sidequests.js";
 import { el, fmtDateHuman, fmtMins } from "./util.js";
 
-const GROUP_ORDER = ["Commands", "Views", "Roadmaps", "Sources", "Days", "Notes", "Tasks"];
+const GROUP_ORDER = ["Commands", "Views", "Roadmaps", "Sources", "Side Quests", "Days", "Notes", "Tasks"];
 const GROUP_BOOST = {
   Commands: 120,
   Views: 110,
   Roadmaps: 100,
   Sources: 70,
+  "Side Quests": 65,
   Days: 55,
   Notes: 45,
   Tasks: 25,
@@ -80,6 +82,15 @@ export function buildIndex(hooks = {}) {
 
   // ---- Quick commands ----
   push({
+    kind: "command", group: "Commands", icon: "🗡️",
+    title: "New side quest", sub: "Add a personal reading, video, or mini-project",
+    extra: "side quest create add reading video project custom",
+    action: () => {
+      if (hooks.onNewSideQuest) hooks.onNewSideQuest();
+      else openQuestModal({ onSaved: () => { if (hooks.onRepaint) hooks.onRepaint(); } });
+    },
+  });
+  push({
     kind: "command", group: "Commands", icon: "🌓",
     title: "Toggle theme", sub: "Switch between light and dark mode",
     extra: "theme dark light appearance mode",
@@ -133,6 +144,21 @@ export function buildIndex(hooks = {}) {
   push({ kind: "view", group: "Views", icon: "🔭", title: "Go to Horizon", sub: "Cross-roadmap timetable ahead", extra: "horizon schedule calendar", badge: "view", action: go("#/horizon") });
   push({ kind: "view", group: "Views", icon: "🔖", title: "Go to Bookmarks", sub: "Saved days & tasks", extra: "bookmarks saved starred", badge: "view", action: go("#/bookmarks") });
   push({ kind: "view", group: "Views", icon: "📚", title: "Go to Library", sub: "Unified reading queue & sources", extra: "library reading books papers docs sources", badge: "view", action: go("#/library") });
+  push({ kind: "view", group: "Views", icon: "🗡️", title: "Go to Side Quests", sub: "Custom reading, videos & mini-projects", extra: "side quests custom personal reading books videos", badge: "view", action: go("#/sidequests") });
+
+  // ---- Side Quests ----
+  for (const sq of listSideQuests()) {
+    const t = questTypeOf(sq.type);
+    const metaVals = sq.meta ? Object.values(sq.meta).filter(Boolean).join(" ") : "";
+    push({
+      kind: "sidequest", group: "Side Quests", icon: sq.done ? "✅" : t.icon,
+      title: sq.title,
+      sub: [t.short, sq.est ? fmtMins(sq.est) : "", sq.dueDate ? `Due ${fmtDateHuman(sq.dueDate)}` : "No deadline"].filter(Boolean).join(" · "),
+      extra: `${t.label} ${sq.priority} ${sq.notes || ""} ${metaVals}`,
+      badge: sq.done ? "done" : (sq.dueDate ? fmtDateHuman(sq.dueDate) : "quest"),
+      action: go("#/sidequests"),
+    });
+  }
 
   // ---- Roadmaps (both Cards & Atlas views) + content ----
   for (const rm of getRoadmaps()) {

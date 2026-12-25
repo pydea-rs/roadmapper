@@ -766,16 +766,22 @@
 .bm-empty-title { font-size: var(--t-md); font-weight: 700; color: var(--text-2); margin: var(--s3) 0 4px; }
 .bm-empty-sub { font-size: var(--t-sm); max-width: 380px; margin: 0 auto; line-height: 1.5; }
 
-/* Desktop: float the finder into a sticky right rail beside the digest. */
+/* Desktop: float the right rail (finder + side quests) beside the digest. */
 @media (min-width: 1080px) {
+  .today-view.has-rail,
   .today-view.has-finder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
     gap: var(--s4); align-items: start; }
+  .today-view.has-rail > *,
   .today-view.has-finder > * { grid-column: 1; min-width: 0; }
+  .today-view.has-rail > .today-hero,
   .today-view.has-finder > .today-hero { grid-column: 1 / -1; }
   /* grid-row span is set inline from render.js to the left column's actual row count */
+  .today-view.has-rail > .today-rail,
   .today-view.has-finder > .finder-panel { grid-column: 2;
     align-self: start; position: sticky; top: var(--s4); }
+  .today-view.has-rail > .today-rail .finder-panel .finder-result,
   .today-view.has-finder > .finder-panel .finder-result { flex-direction: column; }
+  .today-view.has-rail > .today-rail .finder-panel .fr-thumb,
   .today-view.has-finder > .finder-panel .fr-thumb { flex-basis: auto; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {

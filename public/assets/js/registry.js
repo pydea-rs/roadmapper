@@ -253,7 +253,7 @@ export function validateAll() {
     }
     // these slugs address the global (non-roadmap) views in the router; a roadmap
     // claiming one would be unreachable (the hash always renders the global view).
-    if (["today", "insights", "horizon", "bookmarks", "library"].includes(rm.slug)) P(`slug "${rm.slug}" is a reserved route`);
+    if (["today", "insights", "horizon", "bookmarks", "library", "sidequests"].includes(rm.slug)) P(`slug "${rm.slug}" is a reserved route`);
     if (rm.slug === "pauses") P(`slug "pauses" is reserved for pause state`);
     const localIds = new Set();
     const tasksSeen = new Set();

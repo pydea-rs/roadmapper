@@ -7,6 +7,7 @@
 import * as store from "./store.js";
 import { el } from "./util.js";
 import { resultCard } from "./finder.js";
+import { openQuestModal } from "./sidequests.js";
 import { openContextMenu, toast } from "./ui.js";
 
 const SLUG = "bookmarks";
@@ -115,6 +116,16 @@ function bookmarkCard(b, mount) {
     const menu = [
       { label: "Open in new tab", icon: "↗", onClick: () => { if (isHttp(b.url)) { try { window.open(b.url, "_blank", "noopener"); } catch {} } } },
       { label: "Copy link", icon: "⧉", onClick: () => copyLink(b.url) },
+      { label: "Turn into Side Quest", icon: "🗡️", onClick: () => openQuestModal({
+        initial: {
+          title: b.title || "Untitled",
+          url: b.url,
+          type: b.type === "article" ? "article" : "video",
+          meta: b.type === "article"
+            ? { source: b.source || "", section: b.topic || "" }
+            : { creator: b.source || "", series: b.topic || "" },
+        },
+      }) },
       { separator: true },
       { label: "Remove bookmark", icon: "🗑", danger: true,
         onClick: () => { removeBookmark(b.url); toast("Bookmark removed", { type: "ok" }); renderBookmarks(mount); } },

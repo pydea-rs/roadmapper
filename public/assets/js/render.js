@@ -12,6 +12,7 @@ import { makeDraggable, installDayDrop, openMovePicker } from "./moves.js";
 import { openDayMenu } from "./daymenu.js";
 import { checkIcon, toast, getSettings, setSetting, inputModal, openModal } from "./ui.js";
 import { finderPanel } from "./finder.js";
+import { todaySideQuestsPanel, resetSideQuestRailState } from "./sidequests.js";
 import { interludesAfter, interludeUrl } from "./interludes.js";
 import { atlasBoard, refreshLens, closeLens } from "./atlas.js";
 import {
@@ -344,6 +345,7 @@ export function renderToday(mount) {
   effortDate = pendingEffortDate || todayStr();  // default to today; consume one-shot jump if set
   pendingEffortDate = null;
   finderAutoOnce = true;                         // a fresh open earns one silent auto-search
+  resetSideQuestRailState("today");              // Overdue / Permanents start collapsed on fresh open
   drawToday(mount);
 }
 
@@ -386,10 +388,10 @@ function drawToday(mount) {
     disB.onclick = () => {
       try { localStorage.setItem(REVIEW_DISMISS_KEY, promptKey); } catch {}
       banner.remove();
-      const fp = view.querySelector(".finder-panel");
-      if (fp) {
-        const leftRows = [...view.children].filter(c => c !== fp && !c.classList.contains("today-hero")).length;
-        fp.style.gridRow = `2 / span ${Math.max(1, leftRows)}`;
+      const rail = view.querySelector(".today-rail") || view.querySelector(".finder-panel");
+      if (rail) {
+        const leftRows = [...view.children].filter(c => c !== rail && !c.classList.contains("today-hero")).length;
+        rail.style.gridRow = `2 / span ${Math.max(1, leftRows)}`;
       }
     };
     banner.append(openB, disB);
@@ -399,19 +401,23 @@ function drawToday(mount) {
   // effort panel — your development over time (date-selectable, cross-roadmap)
   view.append(effortPanel(mount));
 
-  // "Watch / read next": a serendipity card derived from today's task concepts.
-  // On desktop CSS floats it into a right rail; on mobile it sits here, up top.
+  // Right rail: "Watch / read next" finder, with Today's Side Quests right below it.
+  // On desktop CSS floats the rail into a sticky column; on mobile it stacks cleanly.
   const fgroups = finderGroups(today);
   const finderAuto = finderAutoOnce;   // consume the one-shot regardless of whether
   finderAutoOnce = false;              // a finder renders this pass (can't stay armed)
+  const railEl = el("div.today-rail");
+  view.classList.add("has-rail");
   let finderEl = null;
   if (fgroups.length) {
     view.classList.add("has-finder");
     // autoRun only on a fresh open (renderToday); a tick-triggered redraw reuses
     // the already-found card instead of firing another search.
     finderEl = finderPanel({ groups: fgroups, autoRun: finderAuto, today });
-    view.append(finderEl);
+    railEl.append(finderEl);
   }
+  railEl.append(todaySideQuestsPanel({ today, host: "today", onChange: () => drawToday(mount) }));
+  view.append(railEl);
 
   // Main track digest, then the Side track digest under its own divider. The two
   // groups never share a summary line, so side progress stays visually separate —
@@ -450,12 +456,11 @@ function drawToday(mount) {
   const recall = recallReview(today, 4, () => drawToday(mount));
   if (recall) view.append(recall);
 
-  // Desktop rail: the finder spans exactly the rows the left column uses. (A huge
-  // fixed span like `span 999` creates hundreds of empty implicit rows, and with a
-  // row gap each one adds its height — ~15,000px of blank scroll under the digest.)
-  if (finderEl) {
-    const leftRows = [...view.children].filter(c => c !== finderEl && !c.classList.contains("today-hero")).length;
-    finderEl.style.gridRow = `2 / span ${Math.max(1, leftRows)}`;
+  // Desktop rail: span exactly the rows the left column uses. (A huge fixed span
+  // like `span 999` creates hundreds of empty implicit rows, adding blank scroll.)
+  if (railEl) {
+    const leftRows = [...view.children].filter(c => c !== railEl && !c.classList.contains("today-hero")).length;
+    railEl.style.gridRow = `2 / span ${Math.max(1, leftRows)}`;
   }
 
   mount.append(view);

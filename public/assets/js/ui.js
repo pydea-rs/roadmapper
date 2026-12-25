@@ -363,7 +363,7 @@ export function setSetting(key, value) { settings[key] = value; saveSettings(); 
 // global Today view has no expanded roadmap — so it can't double as the sentinel.
 let lastExpandedSlug;
 
-export function renderSidebar({ roadmaps, active, statsFor, onNavigate, expandedSlug }) {
+export function renderSidebar({ roadmaps, active, statsFor, onNavigate, expandedSlug, sideQuestBadge = null }) {
   const list = $("#sb-list");
   list.innerHTML = "";
   // `expandedSlug` is explicit and may be null (a section collapsed in place) —
@@ -409,6 +409,22 @@ export function renderSidebar({ roadmaps, active, statsFor, onNavigate, expanded
   libraryLink.append(el("span.sb-ico", { text: "📚" }));
   libraryLink.append(el("span.sb-today-label", { text: "Library · reading queue" }));
   list.append(libraryLink);
+
+  // Personal Side Quests (custom reading, videos & mini-projects).
+  const onSideQuests = location.hash.replace(/^#\/?/, "") === "sidequests";
+  const sideQuestsLink = el("a.sb-today.sb-sidequests" + (onSideQuests ? ".active" : ""),
+    { href: "#/sidequests", "aria-current": onSideQuests ? "true" : "false" });
+  sideQuestsLink.append(el("span.sb-ico", { text: "🗡️" }));
+  sideQuestsLink.append(el("span.sb-today-label", { text: "Side Quests · custom tasks" }));
+  if (sideQuestBadge && sideQuestBadge.total > 0) {
+    sideQuestsLink.append(el("span.sb-badge" + (sideQuestBadge.overdue > 0 ? ".warn" : ""), {
+      text: String(sideQuestBadge.total),
+      title: sideQuestBadge.overdue > 0
+        ? `${sideQuestBadge.activeToday} today · ${sideQuestBadge.overdue} overdue`
+        : `${sideQuestBadge.activeToday} due or appearing today`,
+    }));
+  }
+  list.append(sideQuestsLink);
 
   // Render one roadmap's sidebar entry (+ its quick-jumps when expanded).
   const renderItem = rm => {
