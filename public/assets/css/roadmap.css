@@ -778,7 +778,9 @@
   /* grid-row span is set inline from render.js to the left column's actual row count */
   .today-view.has-rail > .today-rail,
   .today-view.has-finder > .finder-panel { grid-column: 2;
-    align-self: start; position: sticky; top: var(--s4); }
+    align-self: start; position: sticky; top: var(--s4);
+    max-height: calc(100vh - 2 * var(--s4)); overflow-y: auto;
+    overscroll-behavior: contain; scrollbar-width: thin; }
   .today-view.has-rail > .today-rail .finder-panel .finder-result,
   .today-view.has-finder > .finder-panel .finder-result { flex-direction: column; }
   .today-view.has-rail > .today-rail .finder-panel .fr-thumb,

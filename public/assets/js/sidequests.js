@@ -42,7 +42,7 @@ const PRIORITY_LABEL = { high: "High", normal: "Normal", low: "Low" };
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_EST_MINS = 10080;
 
-const isHttp = u => /^https?:\/\//i.test(String(u || "").trim());
+const isHttp = u => /^https?:\/\/[^\s/]+/i.test(String(u || "").trim());
 const isValidDate = s => typeof s === "string" && DATE_RE.test(s) && fmtDate(parseDate(s)) === s;
 const cleanStr = (v, max = 300) => typeof v === "string" ? v.trim().slice(0, max) : "";
 const cleanUrl = v => {
@@ -510,12 +510,26 @@ function toggleWithUndo(q, onChange) {
 
 function snoozeQuest(q, days, onChange) {
   const today = todayStr();
-  const base = q.dueDate && q.dueDate >= today ? q.dueDate : today;
-  const nextDue = days === null ? null : addDays(base, days);
-  const nextAppear = days === null ? null : (q.appearDate && nextDue && q.appearDate > nextDue ? nextDue : q.appearDate);
+  let nextDue = null;
+  let nextAppear = null;
+  if (days !== null) {
+    if (q.dueDate) {
+      const base = q.dueDate >= today ? q.dueDate : today;
+      nextDue = addDays(base, days);
+      if (q.appearDate) {
+        nextAppear = q.appearDate <= today ? addDays(today, days) : q.appearDate;
+        if (nextAppear > nextDue) nextAppear = nextDue;
+      }
+    } else {
+      // Untimed quests stay untimed (never invent a deadline on snooze).
+      const base = q.appearDate && q.appearDate >= today ? q.appearDate : today;
+      nextAppear = addDays(base, days);
+    }
+  }
   const prev = q;
   updateSideQuest(q.id, { dueDate: nextDue, appearDate: nextAppear });
-  toast(days === null ? `"${q.title}" is now Permanent` : `Moved "${q.title}" to ${fmtDateHuman(nextDue)}`, {
+  const target = nextDue || nextAppear;
+  toast(days === null ? `"${q.title}" is now Permanent` : `Moved "${q.title}" to ${fmtDateHuman(target)}`, {
     type: "ok",
     undo: {
       label: "Undo",
@@ -742,7 +756,8 @@ export function openQuestModal({ quest = null, initial = null, onSaved = null } 
   const tpRow = el("div.sq-grid-2");
   const estWrap = el("div.sq-field");
   const estInput = el("input", { type: "number", min: "0", max: String(MAX_EST_MINS), step: "5", placeholder: "Minutes" });
-  estInput.value = seed.est !== undefined ? String(seed.est) : "30";
+  estInput.value = (seed.est !== undefined && seed.est !== null && seed.est !== "" && Number.isFinite(Number(seed.est)))
+    ? String(cleanEst(seed.est)) : "30";
   const estChips = el("div.sq-chip-row");
   for (const mins of [15, 30, 45, 60, 120]) {
     const c = el("button.sq-chip.xs", { type: "button", text: fmtMins(mins) });
@@ -798,12 +813,13 @@ export function openQuestModal({ quest = null, initial = null, onSaved = null } 
   const appearInput = el("input", { type: "date", name: "appearDate" });
   appearInput.value = seed.appearDate || "";
   const appearChips = el("div.sq-chip-row");
+  const twoDaysBeforeBtn = mkDateChip("2d before", () => {
+    if (isValidDate(dueInput.value)) appearInput.value = addDays(dueInput.value, -2);
+  });
   appearChips.append(
     mkDateChip("Today", () => { appearInput.value = today; }),
     mkDateChip("Tomorrow", () => { appearInput.value = addDays(today, 1); }),
-    mkDateChip("2d before", () => {
-      if (isValidDate(dueInput.value)) appearInput.value = addDays(dueInput.value, -2);
-    }),
+    twoDaysBeforeBtn,
     mkDateChip("Clear", () => { appearInput.value = ""; }),
   );
   appearWrap.append(el("label.sq-label", { text: "Appearing date (optional)" }), appearInput, appearChips);
@@ -814,6 +830,8 @@ export function openQuestModal({ quest = null, initial = null, onSaved = null } 
   function updateRuleHint() {
     const due = cleanDate(dueInput.value);
     const app = cleanDate(appearInput.value);
+    twoDaysBeforeBtn.disabled = !due;
+    twoDaysBeforeBtn.title = due ? "Set appearing date to 2 days before the deadline" : "Set a deadline first";
     const dateErr = validateQuestDates(app, due);
     ruleHint.classList.toggle("err", !!dateErr);
     if (dateErr) {
@@ -823,9 +841,13 @@ export function openQuestModal({ quest = null, initial = null, onSaved = null } 
     if (!due && !app) {
       ruleHint.textContent = "♾️ Permanent — lives in the collapsed Permanents section until finished (always On time when done).";
     } else if (!due && app) {
-      ruleHint.textContent = `🔔 Appears on ${fmtDateHuman(app)} (no deadline — always counts as On time when done).`;
+      ruleHint.textContent = app <= today
+        ? `🔔 Appears today (${fmtDateHuman(app)}, no deadline — always counts as On time when done).`
+        : `🔔 Appears on ${fmtDateHuman(app)} (no deadline — always counts as On time when done).`;
     } else if (due && !app) {
-      ruleHint.textContent = `📅 Due ${fmtDateHuman(due)} — shown on Today on that date (moves to Overdue afterwards).`;
+      ruleHint.textContent = due < today
+        ? `⚠ Deadline ${fmtDateHuman(due)} is in the past — starts in Overdue right away.`
+        : `📅 Due ${fmtDateHuman(due)} — shown on Today on that date (moves to Overdue afterwards).`;
     } else {
       ruleHint.textContent = `🔔 Appears ${fmtDateHuman(app)} and stays on Today until its ${fmtDateHuman(due)} deadline.`;
     }
@@ -841,7 +863,8 @@ export function openQuestModal({ quest = null, initial = null, onSaved = null } 
   notesInput.value = seed.notes || "";
   notesWrap.append(el("label.sq-label", { text: "Notes (optional)" }), notesInput);
 
-  form.append(typeWrap, titleWrap, metaHost, tpRow, datesRow, ruleHint, notesWrap, errBox);
+  form.append(typeWrap, titleWrap, metaHost, tpRow, datesRow, ruleHint, notesWrap, errBox,
+    el("button", { type: "submit", hidden: true, tabindex: "-1", "aria-hidden": "true" }));
   syncTypeUI();
   updateRuleHint();
 
@@ -1498,8 +1521,16 @@ export function renderSideQuests(mount) {
         x.setAttribute("aria-pressed", k === "all" ? "true" : "false");
       }
     }
+    if (filter.query.trim()) {
+      const qLow = filter.query.trim().toLowerCase();
+      const hay = [pick.title, pick.notes, questTypeOf(pick.type).label, ...metaChips(pick)].join(" ").toLowerCase();
+      if (!hay.includes(qLow)) {
+        filter.query = "";
+        searchInp.value = "";
+      }
+    }
     paintList();
-    const card = listHost.querySelector(`[data-sq-id="${pick.id}"]`);
+    const card = [...listHost.querySelectorAll(".sq-card")].find(c => c.dataset.sqId === pick.id);
     if (card && typeof card.scrollIntoView === "function") {
       card.scrollIntoView({ behavior: "smooth", block: "center" });
     }

@@ -541,7 +541,8 @@ function buildBody(scope) {
   const delta = thisW - lastW;
   strip.append(
     kpi("Complete", `${sum.pct}%`, `${sum.done}/${sum.total} tasks` + (sum.bonusDone ? ` (+${sum.bonusDone} bonus)` : "")),
-    kpi("On-time rate", `${sum.puncRate}%`, `${sum.ontime} of ${sum.done} done`, sum.puncRate >= 70 ? "good" : sum.puncRate >= 40 ? "warn" : "bad"),
+    kpi("On-time rate", sum.done > 0 ? `${sum.puncRate}%` : "—", `${sum.ontime} of ${sum.done} done`,
+      sum.done === 0 ? null : (sum.puncRate >= 70 ? "good" : sum.puncRate >= 40 ? "warn" : "bad")),
     kpi("Streak", `${streak}`, streak === 1 ? "day" : "days", streak > 0 ? "good" : null),
     kpi("Overdue", `${sum.overdueTasks}`, "tasks", sum.overdueTasks ? "bad" : "good"),
     kpi("Invested", fmtMins(sum.invested), sum.bonusInvested ? `+${fmtMins(sum.bonusInvested)} bonus` : "of effort"),

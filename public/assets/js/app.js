@@ -493,7 +493,7 @@ async function importAllIO() {
     : doc.scope === "all" ? doc.state : (doc.scope === "roadmap" && doc.slug ? { [doc.slug]: doc.items } : null);
   if (!full || typeof full !== "object") { toast("Unrecognized journey file", { type: "bad" }); return; }
   const ok = await confirmModal({ title: "Import whole journey?", icon: "⬇️", danger: true,
-    body: "This replaces ALL progress and saved bookmarks across every roadmap. A safety copy is stashed on the server first.",
+    body: "This replaces ALL progress, bookmarks, side quests and pauses across every roadmap. A safety copy is stashed on the server first.",
     confirmLabel: "Replace everything", });
   if (!ok) return;
   sync.dropQueued();
@@ -512,7 +512,7 @@ async function importAllIO() {
 
 async function resetAllIO() {
   const ok = await confirmModal({ title: "Reset everything?", icon: "🗑️", danger: true,
-    body: "Clears all ticks, moves, notes and saved bookmarks across every roadmap. A stash is kept on the server. This can't be undone locally.",
+    body: "Clears all ticks, moves, notes, bookmarks, side quests and pauses across every roadmap. A stash is kept on the server. This can't be undone locally.",
     confirmLabel: "Reset all", });
   if (!ok) return;
   sync.dropQueued();

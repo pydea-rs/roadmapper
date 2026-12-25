@@ -88,6 +88,14 @@ const qBadUrl = sq.createSideQuest({
 t.eq(qBadUrl.url, null, "strips non-http(s) URL");
 sq.deleteSideQuest(qBadUrl.id);
 
+const qBareUrl = sq.createSideQuest({
+  title: "Bare protocol URL test",
+  type: "article",
+  url: "https://",
+});
+t.eq(qBareUrl.url, null, "strips bare https:// URL with no host");
+sq.deleteSideQuest(qBareUrl.id);
+
 let threwEmpty = false;
 try { sq.createSideQuest({ title: "   " }); } catch { threwEmpty = true; }
 t.ok(threwEmpty, "rejects blank title");
@@ -229,6 +237,38 @@ searchEl.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
 t.eq(view.querySelector(".sq-search"), searchEl, "search input element stays mounted while filtering");
 t.eq(view.querySelectorAll(".sq-card").length, 1, "search filters cards to matching quest");
 
+// Pick one clears a non-matching search query so the picked card is visible
+searchEl.value = "___no_match_xyz___";
+searchEl.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+t.eq(view.querySelectorAll(".sq-card").length, 0, "non-matching query hides all cards");
+view.querySelector(".sq-pick-btn").click();
+t.ok(searchEl.value === "" && view.querySelectorAll(".sq-card").length > 0, "Pick one clears non-matching query to reveal picked quest");
+
+// Snoozing an untimed (appear-only) quest shifts appearDate without inventing a deadline
+const untimedQ = sq.createSideQuest({ title: "Untimed snooze test", type: "article", appearDate: TODAY });
+sq.renderSideQuests(view);
+const untimedCard = [...view.querySelectorAll(".sq-card")].find(c => c.dataset.sqId === untimedQ.id);
+untimedCard.querySelector('.sq-icon-act[title="More actions"]').click();
+const menu1 = [...document.querySelectorAll(".ctx-menu")].at(-1);
+[...menu1.querySelectorAll(".ctx-item")].find(b => b.textContent.includes("Snooze +1 day")).click();
+const afterSnooze = sq.getSideQuest(untimedQ.id);
+t.eq(afterSnooze.dueDate, null, "snoozing untimed quest does not invent a deadline");
+t.eq(afterSnooze.appearDate, TOMORROW, "snoozing untimed quest moves appearDate to tomorrow");
+sq.deleteSideQuest(untimedQ.id);
+
+// Snoozing a timed quest whose appearDate is today shifts both appearDate and dueDate out of Today
+const timedQ = sq.createSideQuest({ title: "Timed appear snooze test", type: "video", appearDate: TODAY, dueDate: TODAY });
+sq.renderSideQuests(view);
+const timedCard = [...view.querySelectorAll(".sq-card")].find(c => c.dataset.sqId === timedQ.id);
+timedCard.querySelector('.sq-icon-act[title="More actions"]').click();
+const menu2 = [...document.querySelectorAll(".ctx-menu")].at(-1);
+[...menu2.querySelectorAll(".ctx-item")].find(b => b.textContent.includes("Snooze +1 day")).click();
+const afterTimedSnooze = sq.getSideQuest(timedQ.id);
+t.eq(afterTimedSnooze.dueDate, TOMORROW, "snoozing timed quest moves dueDate to tomorrow");
+t.eq(afterTimedSnooze.appearDate, TOMORROW, "snoozing timed quest also shifts active appearDate out of today");
+t.eq(sq.questBucket(afterTimedSnooze, TODAY), "soon", "snoozed timed quest moves cleanly to Coming Soon");
+sq.deleteSideQuest(timedQ.id);
+
 /* ---------------- DOM: Today right rail ---------------- */
 t.group("Today right rail places Side Quests below Finder");
 render.renderToday(view);
@@ -259,6 +299,13 @@ form.querySelector('.sq-type-btn[data-type="article"]').click();
 t.ok(form.textContent.includes("Source / Publication"), "article type shows Source / Publication fields");
 form.querySelector('.sq-type-btn[data-type="other"]').click();
 t.ok(form.textContent.includes("Category / Tag"), "other type shows Category / Tag fields");
+
+// '2d before' chip starts disabled without a deadline and enables once a deadline is set
+const twoDayBtn = [...form.querySelectorAll(".sq-chip")].find(b => b.textContent === "2d before");
+t.eq(twoDayBtn.disabled, true, "'2d before' chip is disabled when deadline is empty");
+form.querySelector('input[name="dueDate"]').value = TOMORROW;
+form.querySelector('input[name="dueDate"]').dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+t.eq(twoDayBtn.disabled, false, "'2d before' chip enables once deadline is set");
 
 // Reject empty title
 const saveBtn = document.querySelector(".modal-foot .btn.primary");
